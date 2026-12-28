@@ -16,5 +16,5 @@
 - `tests/cancel-booking.test.ts`（3 tests passed）
 
 ## 反向验证（变异检查点，已实测捕获）
-<!-- ev mutation remove-owner-check caught AC-4.2 2026-12-28T00:44:38Z -->
+<!-- ev AC-4.2 mutation 2026-12-28T00:44:38Z -->
 - 移除 `cancelBooking` 中的 `booking.userId !== user.sub && user.role !== 'admin'` 校验 → **已实测变红**（`FAIL tests/cancel-booking.test.ts > AC-4.2`，1 failed | 2 passed）。

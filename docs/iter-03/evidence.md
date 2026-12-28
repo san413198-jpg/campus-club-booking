@@ -18,5 +18,6 @@
 - `tests/booking.test.ts`（4 tests passed，含 AC-3.4 五人并发争抢最后 1 席仅 1 人 201、4 人 409）
 
 ## 反向验证（变异检查点，已实测捕获）
-<!-- ev mutation remove-capacity-guard caught AC-3.3,AC-3.4 2026-12-28T00:44:38Z -->
+<!-- ev AC-3.3 mutation 2026-12-28T00:44:38Z -->
+<!-- ev AC-3.4 mutation 2026-12-28T00:44:38Z -->
 - 删去 `src/use-cases/club-service.ts` 中 `AND "bookedCount" < capacity` → **已实测变红**（`FAIL tests/booking.test.ts > AC-3.3, AC-3.4`，2 failed | 2 passed）。

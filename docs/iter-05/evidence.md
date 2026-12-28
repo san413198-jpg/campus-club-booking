@@ -16,5 +16,5 @@
 - `tests/admin-and-venue.test.ts`（3 tests passed）
 
 ## 反向验证（变异检查点，已实测捕获）
-<!-- ev mutation overlap-boundary-lte caught AC-5.3 2026-12-28T00:44:38Z -->
+<!-- ev AC-5.3 mutation 2026-12-28T00:44:38Z -->
 - 将 `src/domain/rules.ts` 中 `hasTimeOverlap` 的 `<` 改为 `<=` → **已实测变红**（`FAIL tests/admin-and-venue.test.ts > AC-5.3`，1 failed | 2 passed）。

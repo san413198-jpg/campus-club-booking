@@ -22,6 +22,6 @@
 - `tests/unit/rules.test.ts`（5 tests passed）
 
 ## 反向验证（变异检查点，已实测捕获）
-<!-- ev mutation sanitizeUser-leak caught AC-2.1 2026-12-28T00:44:38Z -->
+<!-- ev AC-2.1 mutation 2026-12-28T00:44:38Z -->
 - 移除 `src/domain/rules.ts` 中 `sanitizeUser` → **已实测变红**（`FAIL tests/auth.test.ts > AC-2.1`，1 failed | 2 passed）。
 - 移除 `src/app.ts` 中 `requireAuth` → `AC-2.3` 断言 `401` 将失败。
