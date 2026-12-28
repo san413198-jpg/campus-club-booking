@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社遇 · 高校学生社团预约系统</title>
+  <meta name="description" content="社遇 · 面向高校学生的社团活动发现、名额实时预约、个人预约管理与场地审批平台。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#activities" class="brand" id="brand-home">
+        <span class="brand-mark" aria-hidden="true">社</span>
+        <span class="brand-text">
+          <strong>社遇</strong>
+          <small>ClubHub 校园社团预约</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="主导航">
+        <button type="button" class="nav-btn active" data-view="activities" id="nav-activities">活动广场</button>
+        <button type="button" class="nav-btn" data-view="clubs" id="nav-clubs">精选社团</button>
+        <button type="button" class="nav-btn" data-view="venues" id="nav-venues">场地预约</button>
+        <button type="button" class="nav-btn" data-view="bookings" id="nav-bookings">我的预约</button>
+        <button type="button" class="nav-btn admin-only hidden" data-view="admin" id="nav-admin">管理工作台</button>
+      </nav>
+
+      <div class="nav-actions" id="nav-actions">
+        <button type="button" class="btn btn-primary" id="btn-open-auth">登录 / 注册</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- 视图 1：活动广场 -->
+    <section class="view active" id="view-activities">
+      <div class="hero">
+        <img src="/images/hero-campus.jpg" alt="阳光下的现代高校学生活动中心广场" class="hero-img" />
+        <div class="hero-overlay"></div>
+        <div class="hero-body">
+          <h1>遇见你的热爱，<br />一键预约校园社团活动</h1>
+          <p class="hero-sub">实时掌握每一场活动的剩余席位，告别群接龙超卖与场地撞期，把时间留给真正有趣的人和事。</p>
+
+          <form class="search-bar" id="hero-search-form" role="search">
+            <input
+              type="search"
+              id="search-input"
+              placeholder="搜索活动名称、地点或关键词，例如：吉他、机器人、摄影..."
+              aria-label="搜索社团活动"
+            />
+            <button type="submit" class="btn btn-accent" id="btn-search">检索活动</button>
+          </form>
+
+          <div class="hero-metrics" id="hero-metrics">
+            <div class="metric">
+              <strong id="stat-clubs">6</strong>
+              <span>活跃社团</span>
+            </div>
+            <div class="metric-divider"></div>
+            <div class="metric">
+              <strong id="stat-activities">6</strong>
+              <span>开放活动</span>
+            </div>
+            <div class="metric-divider"></div>
+            <div class="metric">
+              <strong id="stat-bookings">0</strong>
+              <span>有效预约</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>近期开放预约</h2>
+          <p class="section-desc">所有名额由 SQLite 原子事务实时校验，确保不超卖、不重复。</p>
+        </div>
+        <div class="filter-pills" id="activity-filters" role="tablist" aria-label="活动分类筛选">
+          <button type="button" class="pill active" data-category="全部">全部</button>
+          <button type="button" class="pill" data-category="学术科技">学术科技</button>
+          <button type="button" class="pill" data-category="文艺体育">文艺体育</button>
+          <button type="button" class="pill" data-category="志愿公益">志愿公益</button>
+        </div>
+      </div>
+
+      <div class="card-grid" id="activities-grid"></div>
+    </section>
+
+    <!-- 视图 2：精选社团 -->
+    <section class="view" id="view-clubs">
+      <div class="page-banner">
+        <div>
+          <h2>精选校园社团</h2>
+          <p class="section-desc">涵盖学术科技、文艺体育与志愿公益三大领域，找到属于你的校园共同体。</p>
+        </div>
+        <div class="filter-pills" id="club-filters">
+          <button type="button" class="pill active" data-category="全部">全部</button>
+          <button type="button" class="pill" data-category="学术科技">学术科技</button>
+          <button type="button" class="pill" data-category="文艺体育">文艺体育</button>
+          <button type="button" class="pill" data-category="志愿公益">志愿公益</button>
+        </div>
+      </div>
+      <div class="card-grid clubs-grid" id="clubs-grid"></div>
+    </section>
+
+    <!-- 视图 3：场地预约 -->
+    <section class="view" id="view-venues">
+      <div class="page-banner">
+        <div>
+          <h2>活动场地预约与审批</h2>
+          <p class="section-desc">提交前自动校验同场地、同日期、重叠时段冲突，管理员审批记录实时落库。</p>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <h3>发起场地借用申请</h3>
+          <p class="panel-note">需登录后提交。若该时段已被批准借用，系统将自动拦截。</p>
+          <form id="venue-form" class="stack-form">
+            <label>
+              <span>申请社团</span>
+              <select id="venue-club-id" required></select>
+            </label>
+            <label>
+              <span>场地名称</span>
+              <input type="text" id="venue-name" list="venue-presets" placeholder="例如：大学生活动中心 302" required />
+              <datalist id="venue-presets">
+                <option value="大学生活动中心 302"></option>
+                <option value="大学生活动中心 204 排练厅"></option>
+                <option value="创新创业工坊 B308"></option>
+                <option value="图书馆四楼研讨室 A"></option>
+                <option value="艺术楼展览厅 102"></option>
+                <option value="东区风雨操场南门"></option>
+              </datalist>
+            </label>
+            <label>
+              <span>使用事由</span>
+              <input type="text" id="venue-purpose" placeholder="例如：社团新春联排" required />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>借用日期</span>
+                <input type="date" id="venue-date" value="2027-01-08" required />
+              </label>
+              <label>
+                <span>预计人数</span>
+                <input type="number" id="venue-count" min="1" max="500" value="30" required />
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                <span>开始时间</span>
+                <input type="time" id="venue-start" value="14:00" required />
+              </label>
+              <label>
+                <span>结束时间</span>
+                <input type="time" id="venue-end" value="16:00" required />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-submit-venue">提交场地申请</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>申请进度与排期列表</h3>
+            <span class="badge-subtle" id="venue-count-badge">0 条记录</span>
+          </div>
+          <div id="venues-list" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 4：我的预约 -->
+    <section class="view" id="view-bookings">
+      <div class="page-banner">
+        <div>
+          <h2>我的预约中心</h2>
+          <p class="section-desc">查看你预约的活动详情；取消后名额会立即释放，也可随时重新预约。</p>
+        </div>
+      </div>
+      <div id="bookings-container"></div>
+    </section>
+
+    <!-- 视图 5：管理工作台 -->
+    <section class="view" id="view-admin">
+      <div class="page-banner">
+        <div>
+          <h2>社团管理员工作台</h2>
+          <p class="section-desc">发布新活动至活动广场，或审批学生提交的场地借用申请。</p>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <h3>发布新活动</h3>
+          <form id="activity-form" class="stack-form">
+            <label>
+              <span>主办社团</span>
+              <select id="act-club-id" required></select>
+            </label>
+            <label>
+              <span>活动标题</span>
+              <input type="text" id="act-title" placeholder="例如：春季草坪民谣分享会" required />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>活动分类</span>
+                <select id="act-category" required>
+                  <option value="文艺体育">文艺体育</option>
+                  <option value="学术科技">学术科技</option>
+                  <option value="志愿公益">志愿公益</option>
+                </select>
+              </label>
+              <label>
+                <span>名额上限</span>
+                <input type="number" id="act-capacity" min="1" max="500" value="40" required />
+              </label>
+            </div>
+            <label>
+              <span>活动地点</span>
+              <input type="text" id="act-location" placeholder="例如：中心草坪西侧" required />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>开始时间</span>
+                <input type="text" id="act-start" value="2027-01-15 18:30" required />
+              </label>
+              <label>
+                <span>结束时间</span>
+                <input type="text" id="act-end" value="2027-01-15 20:30" required />
+              </label>
+            </div>
+            <label>
+              <span>封面图</span>
+              <select id="act-cover">
+                <option value="/images/hero-campus.jpg">校园阳光广场</option>
+                <option value="/images/club-music.jpg">木吉他排练室</option>
+                <option value="/images/club-robotics.jpg">机器人创客实验室</option>
+                <option value="/images/club-art.jpg">光影艺术展厅</option>
+                <option value="/images/club-sports.jpg">晨曦运动与骑行</option>
+                <option value="/images/club-reading.jpg">图书馆圆桌共读</option>
+              </select>
+            </label>
+            <label>
+              <span>活动简介</span>
+              <textarea id="act-desc" rows="3" placeholder="简单介绍活动亮点与参与方式..." required></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-publish-activity">立即发布活动</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h3>待审批场地队列</h3>
+          <div id="admin-venues-list" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>社遇 · 高校学生社团预约系统</strong>
+        <p>基于 Fastify + TypeORM (Code First) + SQLite + Zod + Vitest 构建</p>
+      </div>
+      <div class="footer-meta">
+        <span>演示学生：20260001 / 123456</span>
+        <span>管理员：admin01 / admin123</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 登录/注册弹窗 -->
+  <div class="modal-backdrop hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal">
+      <button type="button" class="modal-close" id="btn-close-auth" aria-label="关闭弹窗">×</button>
+      <div class="modal-tabs">
+        <button type="button" class="modal-tab active" data-auth-tab="login" id="tab-login">账号登录</button>
+        <button type="button" class="modal-tab" data-auth-tab="register" id="tab-register">学生注册</button>
+      </div>
+      <h2 id="auth-modal-title" class="modal-title">欢迎回到社遇</h2>
+
+      <form id="login-form" class="stack-form">
+        <label>
+          <span>学号 / 管理员账号</span>
+          <input type="text" id="login-student-id" placeholder="例如：20260001" required />
+        </label>
+        <label>
+          <span>密码</span>
+          <input type="password" id="login-password" placeholder="请输入密码" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-submit-login">登录</button>
+
+        <div class="demo-accounts">
+          <span class="demo-label">快捷体验账号：</span>
+          <button type="button" class="demo-chip" id="fill-student">学生 · 20260001</button>
+          <button type="button" class="demo-chip" id="fill-admin">管理员 · admin01</button>
+        </div>
+      </form>
+
+      <form id="register-form" class="stack-form hidden">
+        <label>
+          <span>学号</span>
+          <input type="text" id="reg-student-id" placeholder="至少 4 位字符" required />
+        </label>
+        <label>
+          <span>姓名</span>
+          <input type="text" id="reg-name" placeholder="请输入真实姓名" required />
+        </label>
+        <label>
+          <span>学院</span>
+          <input type="text" id="reg-department" placeholder="例如：计算机科学与技术学院" value="计算机科学与技术学院" required />
+        </label>
+        <label>
+          <span>密码</span>
+          <input type="password" id="reg-password" placeholder="至少 6 位字符" minlength="6" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-submit-register">注册并登录</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 预约备注弹窗 -->
+  <div class="modal-backdrop hidden" id="booking-modal" role="dialog" aria-modal="true" aria-labelledby="booking-modal-title">
+    <div class="modal">
+      <button type="button" class="modal-close" id="btn-close-booking" aria-label="关闭弹窗">×</button>
+      <h2 id="booking-modal-title" class="modal-title">确认预约活动</h2>
+      <p id="booking-modal-subtitle" class="panel-note"></p>
+      <form id="booking-form" class="stack-form">
+        <label>
+          <span>留言备注（选填）</span>
+          <input type="text" id="booking-note" maxlength="200" placeholder="例如：想借用入门木吉他 / 结伴前往" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-confirm-booking">确认占座</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
