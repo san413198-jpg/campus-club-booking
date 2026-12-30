@@ -13,6 +13,17 @@
 <!-- ev AC-4.3 green 2026-12-30T11:08:14 -->
 <!-- ev AC-5.3 green 2026-12-30T11:08:14 -->
 
+## 单元测试 TDD 红绿（`tests/unit/rules.test.ts`）
+
+> 命令：`node node_modules/vitest/vitest.mjs run tests/unit/rules.test.ts`（Pi 内实跑）。
+> 先红后绿：临时把 `src/domain/rules.ts:66` 的 `aStart < bEnd && bStart < aEnd` 改成闭区间 `aStart <= bEnd && bStart <= aEnd` 制造红，随后用备份还原再跑绿，仓库中不保留任何实现改动（`git diff --stat src/domain/rules.ts` 为空）。
+
+- 红：2026-12-30T15:09:30，`1 failed | 4 passed`，失败用例「领域纯规则单元测试 > 场地时段重叠判定（含边界相接不重叠）」，断言行号 `tests/unit/rules.test.ts:39`，原文 `AssertionError: expected true to be false // Object.is equality`（`hasTimeOverlap('14:00','16:00','16:00','18:00')` 期望 `false`、实得 `true`）。
+- 绿：2026-12-30T15:09:32，`5 passed (1 passed file)`。
+
+<!-- ev unit rules.test.ts red 2026-12-30T15:09:30 -->
+<!-- ev unit rules.test.ts green 2026-12-30T15:09:32 -->
+
 ## 反向验证（变异检查点）
 
 ### M1 → AC-4.3
