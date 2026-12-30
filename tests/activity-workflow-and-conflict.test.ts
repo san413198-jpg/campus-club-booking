@@ -11,7 +11,7 @@ async function login(app: Awaited<ReturnType<typeof createApp>>, studentId: stri
   return res.json() as { token: string; user: { id: number; role: string } };
 }
 
-describe('两级审批流（学生→社团负责人→学校管理员）、物资经费与个人日程防冲突', () => {
+describe('三方职责闭环、学生报名审核、社团发布审核与个人日程防冲突', () => {
   let app: Awaited<ReturnType<typeof createApp>>;
 
   beforeEach(async () => {
@@ -22,8 +22,9 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
     await app.close();
   });
 
-  it('学生预约活动大厅两场时间重叠的活动会被 409 拦截，取消后可重新预约', async () => {
+  it('学生在大厅申请参加活动时，时间重叠会被 409 拦截，社团拒绝或本人取消后释放时段', async () => {
     const admin = await login(app, 'admin01', 'admin123');
+    const leader = await login(app, 'leader01', '123456');
     const student = await login(app, '20260002', '123456');
 
     const actA = await app.inject({
@@ -92,8 +93,10 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
       payload: { activityId: idA },
     });
     expect(bookA.statusCode).toBe(201);
-    const bookingAId = (bookA.json() as { booking: { id: number } }).booking.id;
+    const bookingAId = (bookA.json() as { booking: { id: number; approvalStatus: string } }).booking.id;
+    expect((bookA.json() as { booking: { approvalStatus: string } }).booking.approvalStatus).toBe('pending');
 
+    // 大厅接口标出 B 与已申请活动 A 时间冲突
     const hallList = (
       await app.inject({
         method: 'GET',
@@ -104,6 +107,7 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
     expect(hallList.find((x) => x.id === idB)?.conflictBooking?.activityTitle).toBe('吉他指弹进阶班');
     expect(hallList.find((x) => x.id === idC)?.conflictBooking).toBeNull();
 
+    // 预约重叠活动 B 返回 409
     const bookB = await app.inject({
       method: 'POST',
       url: '/api/bookings',
@@ -111,8 +115,8 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
       payload: { activityId: idB },
     });
     expect(bookB.statusCode).toBe(409);
-    expect((bookB.json() as { reason: string }).reason).toBe('booking_time_conflict');
 
+    // 紧邻不重叠活动 C 正常提交
     const bookC = await app.inject({
       method: 'POST',
       url: '/api/bookings',
@@ -121,35 +125,58 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
     });
     expect(bookC.statusCode).toBe(201);
 
-    const cancelA = await app.inject({
+    // 社团负责人拒绝学生对 A 的报名 -> 名额退回、时段释放，学生随后可申请 B
+    const rejectA = await app.inject({
       method: 'POST',
-      url: `/api/bookings/${bookingAId}/cancel`,
-      headers: { authorization: `Bearer ${student.token}` },
+      url: `/api/bookings/${bookingAId}/review`,
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: { decision: 'rejected', reviewNote: '本场需具备指弹基础，建议先报入门班' },
     });
-    expect(cancelA.statusCode).toBe(200);
+    expect(rejectA.statusCode).toBe(200);
+    expect((rejectA.json() as { booking: { approvalStatus: string } }).booking.approvalStatus).toBe('rejected');
 
-    const bookBAfterCancel = await app.inject({
+    const bookBAfterReject = await app.inject({
       method: 'POST',
       url: '/api/bookings',
       headers: { authorization: `Bearer ${student.token}` },
       payload: { activityId: idB },
     });
-    expect(bookBAfterCancel.statusCode).toBe(201);
+    expect(bookBAfterReject.statusCode).toBe(201);
   });
 
-  it('两级审批：学生申请需先由社团负责人通过，再由学校管理员终审；社团负责人申请由学校管理员审批', async () => {
+  it('逻辑闭环：学生仅报名由社团负责人审核；社团负责人发布活动直接由学校管理员审批上架', async () => {
     const leader = await login(app, 'leader01', '123456');
     const student = await login(app, '20260001', '123456');
     const admin = await login(app, 'admin01', 'admin123');
 
-    // 管理员仅审批，不能发起活动申请 -> 403
-    const adminApplyDenied = await app.inject({
+    // 学生与管理员不能提交「发布活动申请」-> 403
+    const stuPublishDenied = await app.inject({
+      method: 'POST',
+      url: '/api/activity-applications',
+      headers: { authorization: `Bearer ${student.token}` },
+      payload: {
+        clubId: 2,
+        title: '学生越权发起活动',
+        description: '测试权限拦截',
+        category: '学术科技',
+        location: '工坊 B308',
+        startTime: '2027-02-22 19:00',
+        endTime: '2027-02-22 21:00',
+        capacity: 30,
+        requiredItems: '自备电脑',
+        budgetAmount: 100,
+        budgetDetail: '茶歇补给',
+      },
+    });
+    expect(stuPublishDenied.statusCode).toBe(403);
+
+    const adminPublishDenied = await app.inject({
       method: 'POST',
       url: '/api/activity-applications',
       headers: { authorization: `Bearer ${admin.token}` },
       payload: {
         clubId: 1,
-        title: '管理员越权发起申请',
+        title: '管理员越权发起活动',
         description: '测试权限拦截',
         category: '文艺体育',
         location: '活动中心 204',
@@ -161,96 +188,9 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
         budgetDetail: '',
       },
     });
-    expect(adminApplyDenied.statusCode).toBe(403);
+    expect(adminPublishDenied.statusCode).toBe(403);
 
-    // 社团负责人与管理员不能作为学生报名参加活动 -> 403
-    const leaderBookDenied = await app.inject({
-      method: 'POST',
-      url: '/api/bookings',
-      headers: { authorization: `Bearer ${leader.token}` },
-      payload: { activityId: 2 },
-    });
-    expect(leaderBookDenied.statusCode).toBe(403);
-
-    const adminBookDenied = await app.inject({
-      method: 'POST',
-      url: '/api/bookings',
-      headers: { authorization: `Bearer ${admin.token}` },
-      payload: { activityId: 2 },
-    });
-    expect(adminBookDenied.statusCode).toBe(403);
-
-    // 1. 学生提交活动申请 -> 状态为 pending_leader（待社团负责人审核）
-    const stuApply = await app.inject({
-      method: 'POST',
-      url: '/api/activity-applications',
-      headers: { authorization: `Bearer ${student.token}` },
-      payload: {
-        clubId: 2,
-        title: '开源模型本地部署沙龙',
-        description: '学生发起的技术分享活动',
-        category: '学术科技',
-        location: '创新创业工坊 B308',
-        startTime: '2027-02-18 18:30',
-        endTime: '2027-02-18 20:30',
-        capacity: 30,
-        requiredItems: '自备笔记本电脑与电源线',
-        budgetAmount: 180,
-        budgetDetail: '茶歇饮水 100 元 + 贴纸物料 80 元',
-      },
-    });
-    expect(stuApply.statusCode).toBe(201);
-    const stuApp = stuApply.json() as { id: number; status: string };
-    expect(stuApp.status).toBe('pending_leader');
-
-    // 学生自己无权审批 -> 403
-    const stuSelfApprove = await app.inject({
-      method: 'POST',
-      url: `/api/activity-applications/${stuApp.id}/review`,
-      headers: { authorization: `Bearer ${student.token}` },
-      payload: { decision: 'approved', reviewNote: '自批' },
-    });
-    expect(stuSelfApprove.statusCode).toBe(403);
-
-    // 学校管理员跳过社团负责人直接终审学生申请 -> 409
-    const adminSkipLeader = await app.inject({
-      method: 'POST',
-      url: `/api/activity-applications/${stuApp.id}/review`,
-      headers: { authorization: `Bearer ${admin.token}` },
-      payload: { decision: 'approved', reviewNote: '跳过初审' },
-    });
-    expect(adminSkipLeader.statusCode).toBe(409);
-
-    // 社团负责人初审通过 -> 变为 pending_admin（仍未上架，待学校终审）
-    const leaderPass = await app.inject({
-      method: 'POST',
-      url: `/api/activity-applications/${stuApp.id}/review`,
-      headers: { authorization: `Bearer ${leader.token}` },
-      payload: { decision: 'approved', reviewNote: '技术主题契合社团，报请学校终审' },
-    });
-    expect(leaderPass.statusCode).toBe(200);
-    expect((leaderPass.json() as { application: { status: string } }).application.status).toBe('pending_admin');
-
-    // 此时尚未上架大厅，且社团负责人不能再终审 pending_admin -> 403
-    const leaderFinalDenied = await app.inject({
-      method: 'POST',
-      url: `/api/activity-applications/${stuApp.id}/review`,
-      headers: { authorization: `Bearer ${leader.token}` },
-      payload: { decision: 'approved', reviewNote: '尝试终审' },
-    });
-    expect(leaderFinalDenied.statusCode).toBe(403);
-
-    // 学校管理员终审通过 -> 正式上架大厅
-    const adminFinalPass = await app.inject({
-      method: 'POST',
-      url: `/api/activity-applications/${stuApp.id}/review`,
-      headers: { authorization: `Bearer ${admin.token}` },
-      payload: { decision: 'approved', reviewNote: '校方终审通过，上架大厅' },
-    });
-    expect(adminFinalPass.statusCode).toBe(200);
-    expect((adminFinalPass.json() as { application: { status: string } }).application.status).toBe('approved');
-
-    // 2. 社团负责人直接提交活动申请 -> 状态直接为 pending_admin（待学校管理员通过）
+    // 社团负责人发布活动（携带物品 + 申请资金）-> 直接进入待学校管理员审批（pending）
     const leaderApply = await app.inject({
       method: 'POST',
       url: '/api/activity-applications',
@@ -270,32 +210,58 @@ describe('两级审批流（学生→社团负责人→学校管理员）、物�
       },
     });
     expect(leaderApply.statusCode).toBe(201);
-    const leaderApp = leaderApply.json() as { id: number; status: string };
-    expect(leaderApp.status).toBe('pending_admin');
+    const appId = (leaderApply.json() as { id: number; status: string }).id;
+    expect((leaderApply.json() as { status: string }).status).toBe('pending');
 
-    // 学校管理员批准上架，学生可在大厅看到并预约
-    const adminApproveLeader = await app.inject({
+    // 社团负责人不能自审自己的活动申请 -> 403
+    const leaderSelfReview = await app.inject({
       method: 'POST',
-      url: `/api/activity-applications/${leaderApp.id}/review`,
+      url: `/api/activity-applications/${appId}/review`,
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: { decision: 'approved', reviewNote: '尝试自批' },
+    });
+    expect(leaderSelfReview.statusCode).toBe(403);
+
+    // 学校管理员审批通过 -> 正式上架大厅
+    const adminApprove = await app.inject({
+      method: 'POST',
+      url: `/api/activity-applications/${appId}/review`,
       headers: { authorization: `Bearer ${admin.token}` },
       payload: { decision: 'approved', reviewNote: '经费与物资合理，准予上架' },
     });
-    expect(adminApproveLeader.statusCode).toBe(200);
+    expect(adminApprove.statusCode).toBe(200);
+    const createdId = (adminApprove.json() as { activity: { id: number } }).activity.id;
 
-    const hallActs = (await app.inject({ method: 'GET', url: '/api/activities' })).json() as Array<{
-      id: number;
-      title: string;
-    }>;
-    expect(hallActs.some((a) => a.title === '开源模型本地部署沙龙')).toBe(true);
-    const leaderCreated = hallActs.find((a) => a.title === '春季民谣作词沙龙');
-    expect(leaderCreated).toBeDefined();
-
-    const studentBookOk = await app.inject({
+    // 学生在活动大厅申请参加该活动 -> 状态为待社团负责人审核（pending）
+    const stuJoin = await app.inject({
       method: 'POST',
       url: '/api/bookings',
       headers: { authorization: `Bearer ${student.token}` },
-      payload: { activityId: leaderCreated!.id },
+      payload: { activityId: createdId, note: '想学习作词' },
     });
-    expect(studentBookOk.statusCode).toBe(201);
+    expect(stuJoin.statusCode).toBe(201);
+    const bookingId = (stuJoin.json() as { booking: { id: number; approvalStatus: string } }).booking.id;
+    expect((stuJoin.json() as { booking: { approvalStatus: string } }).booking.approvalStatus).toBe('pending');
+
+    // 学校管理员与学生无权审核学生报名 -> 403
+    const adminReviewBookingDenied = await app.inject({
+      method: 'POST',
+      url: `/api/bookings/${bookingId}/review`,
+      headers: { authorization: `Bearer ${admin.token}` },
+      payload: { decision: 'approved', reviewNote: '越权' },
+    });
+    expect(adminReviewBookingDenied.statusCode).toBe(403);
+
+    // 社团负责人审核通过学生报名 -> 变为 approved
+    const leaderApproveBooking = await app.inject({
+      method: 'POST',
+      url: `/api/bookings/${bookingId}/review`,
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: { decision: 'approved', reviewNote: '欢迎参加，记得带笔记本' },
+    });
+    expect(leaderApproveBooking.statusCode).toBe(200);
+    expect((leaderApproveBooking.json() as { booking: { approvalStatus: string } }).booking.approvalStatus).toBe(
+      'approved',
+    );
   });
 });

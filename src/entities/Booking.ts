@@ -1,6 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, Unique } from 'typeorm';
 
 export type BookingStatus = 'confirmed' | 'cancelled' | 'checked_in';
+export type BookingApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 @Entity('bookings')
 @Unique(['activityId', 'userId'])
@@ -19,6 +20,15 @@ export class Booking {
 
   @Column('varchar', { length: 16, default: 'confirmed' })
   status!: BookingStatus;
+
+  @Column('varchar', { length: 16, default: 'pending' })
+  approvalStatus!: BookingApprovalStatus;
+
+  @Column('integer', { nullable: true })
+  reviewerId!: number | null;
+
+  @Column('varchar', { length: 256, default: '' })
+  reviewNote!: string;
 
   @Column('varchar', { length: 256, default: '' })
   note!: string;

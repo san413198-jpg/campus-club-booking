@@ -17,7 +17,6 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
 
   const existingClubs = await clubRepo.count();
   if (existingClubs > 0) {
-    // 兼容已存在本地 SQLite 数据库：补齐社团负责人账号、已有活动的物品与资金字段及初始活动申请
     const hasLeader = await userRepo.findOne({ where: { studentId: 'leader01' } });
     if (!hasLeader) {
       await userRepo.save(
@@ -31,63 +30,10 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       );
     }
 
-    const existingApps = await appRepo.count();
-    if (existingApps === 0) {
-      const leaderUser = await userRepo.findOne({ where: { studentId: 'leader01' } });
-      const studentUser = await userRepo.findOne({ where: { studentId: '20260001' } });
-      const clubs = await clubRepo.find({ order: { id: 'ASC' } });
-      if (leaderUser && studentUser && clubs.length >= 2) {
-        await appRepo.save([
-          appRepo.create({
-            clubId: clubs[0].id,
-            applicantId: leaderUser.id,
-            applicantRole: 'club_leader',
-            title: '草坪民谣弹唱夜暨新生吉他试音',
-            description: '面向全校征集原创或翻唱曲目，现场分组弹唱并开放吉他入门试音体验。',
-            category: '文艺体育',
-            location: '中心草坪西侧舞台',
-            startTime: '2027-01-12 19:00',
-            endTime: '2027-01-12 21:00',
-            capacity: 60,
-            coverImage: '/images/club-music.jpg',
-            requiredItems: '参演同学自备木吉他与拨片；社团统一准备户外音箱、无线话筒及暖贴',
-            budgetAmount: 360,
-            budgetDetail: '户外便携音箱电池 120 元 + 热饮与矿泉水补给 140 元 + 喷绘海报 100 元',
-            status: 'pending_admin',
-            leaderReviewerId: leaderUser.id,
-            leaderReviewNote: '社团负责人直接发起，提交校方终审',
-            reviewerId: null,
-            reviewNote: '',
-            publishedActivityId: null,
-          }),
-          appRepo.create({
-            clubId: clubs[1].id,
-            applicantId: studentUser.id,
-            applicantRole: 'student',
-            title: 'AI 智能体与校园效率工具共创夜',
-            description: '2 小时组队完成校园课表提醒、笔记整理小工具原型并进行现场路演。',
-            category: '学术科技',
-            location: '创新创业工坊 B308',
-            startTime: '2027-01-14 18:30',
-            endTime: '2027-01-14 20:30',
-            capacity: 30,
-            coverImage: '/images/club-robotics.jpg',
-            requiredItems: '请自备笔记本电脑与充电器；现场提供多口排插及测试数据集',
-            budgetAmount: 220,
-            budgetDetail: '模型 API 体验券 120 元 + 参会茶歇补给 100 元',
-            status: 'pending_leader',
-            leaderReviewerId: null,
-            leaderReviewNote: '',
-            reviewerId: null,
-            reviewNote: '',
-            publishedActivityId: null,
-          }),
-        ]);
-      }
-    } else {
-      const legacyPending = await appRepo.find({ where: { status: 'pending' as never } });
-      for (const row of legacyPending) {
-        row.status = row.applicantRole === 'club_leader' ? 'pending_admin' : 'pending_leader';
+    const legacyApps = await appRepo.find();
+    for (const row of legacyApps) {
+      if ((row.status as string) === 'pending_admin' || (row.status as string) === 'pending_leader') {
+        row.status = 'pending';
         await appRepo.save(row);
       }
     }
@@ -114,7 +60,7 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
     }),
   );
 
-  await userRepo.save(
+  const student2 = await userRepo.save(
     userRepo.create({
       studentId: '20260002',
       name: '苏婉清',
@@ -310,20 +256,33 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
     }),
   ]);
 
-  await bookingRepo.save(
+  await bookingRepo.save([
     bookingRepo.create({
       activityId: activities[0].id,
       userId: student.id,
       clubId: music.id,
       status: 'confirmed',
+      approvalStatus: 'approved',
+      reviewerId: leader.id,
+      reviewNote: '欢迎参加开放麦，现场可借用社团备用吉他。',
       note: '期待现场听木吉他合奏！',
     }),
-  );
+    bookingRepo.create({
+      activityId: activities[1].id,
+      userId: student2.id,
+      clubId: robotics.id,
+      status: 'confirmed',
+      approvalStatus: 'pending',
+      reviewerId: null,
+      reviewNote: '',
+      note: '已自带装好 Ubuntu 的笔记本，想参加小车实操。',
+    }),
+  ]);
 
   await venueRepo.save([
     venueRepo.create({
       clubId: music.id,
-      applicantId: student.id,
+      applicantId: leader.id,
       venueName: '大学生活动中心 302',
       purpose: '新春音乐会首次全员联排',
       bookingDate: '2027-01-08',
@@ -336,7 +295,7 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
     }),
     venueRepo.create({
       clubId: reading.id,
-      applicantId: student.id,
+      applicantId: leader.id,
       venueName: '图书馆四楼研讨室 A',
       purpose: '跨学院辩论赛赛前模拟',
       bookingDate: '2027-01-10',
@@ -365,17 +324,15 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       requiredItems: '参演同学自备木吉他与拨片；社团统一准备户外音箱、无线话筒及暖贴',
       budgetAmount: 360,
       budgetDetail: '户外便携音箱电池 120 元 + 热饮与矿泉水补给 140 元 + 喷绘海报 100 元',
-      status: 'pending_admin',
-      leaderReviewerId: leader.id,
-      leaderReviewNote: '社团负责人发起，待学校管理员审批',
+      status: 'pending',
       reviewerId: null,
       reviewNote: '',
       publishedActivityId: null,
     }),
     appRepo.create({
       clubId: robotics.id,
-      applicantId: student.id,
-      applicantRole: 'student',
+      applicantId: leader.id,
+      applicantRole: 'club_leader',
       title: 'AI 智能体与校园效率工具共创夜',
       description: '2 小时组队完成校园课表提醒、笔记整理小工具原型并进行现场路演。',
       category: '学术科技',
@@ -387,9 +344,7 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       requiredItems: '请自备笔记本电脑与充电器；现场提供多口排插及测试数据集',
       budgetAmount: 220,
       budgetDetail: '模型 API 体验券 120 元 + 参会茶歇补给 100 元',
-      status: 'pending_leader',
-      leaderReviewerId: null,
-      leaderReviewNote: '',
+      status: 'pending',
       reviewerId: null,
       reviewNote: '',
       publishedActivityId: null,

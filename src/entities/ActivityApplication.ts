@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 
-export type ActivityApplicationStatus = 'pending_leader' | 'pending_admin' | 'approved' | 'rejected';
+export type ActivityApplicationStatus = 'pending' | 'approved' | 'rejected';
 
 @Entity('activity_applications')
 export class ActivityApplication {
@@ -13,7 +13,7 @@ export class ActivityApplication {
   @Column('integer')
   applicantId!: number;
 
-  @Column('varchar', { length: 24, default: 'student' })
+  @Column('varchar', { length: 24, default: 'club_leader' })
   applicantRole!: string;
 
   @Column('varchar', { length: 128 })
@@ -49,14 +49,8 @@ export class ActivityApplication {
   @Column('varchar', { length: 500, default: '' })
   budgetDetail!: string;
 
-  @Column('varchar', { length: 24, default: 'pending_leader' })
+  @Column('varchar', { length: 24, default: 'pending' })
   status!: ActivityApplicationStatus;
-
-  @Column('integer', { nullable: true })
-  leaderReviewerId!: number | null;
-
-  @Column('varchar', { length: 256, default: '' })
-  leaderReviewNote!: string;
 
   @Column('integer', { nullable: true })
   reviewerId!: number | null;

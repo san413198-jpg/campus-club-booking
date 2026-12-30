@@ -16,6 +16,7 @@ import {
   loginSchema,
   registerSchema,
   reviewActivityApplicationSchema,
+  reviewBookingSchema,
   reviewVenueRequestSchema,
 } from './domain/schemas';
 import {
@@ -28,12 +29,14 @@ import {
   getUserProfile,
   listActivities,
   listActivityApplications,
+  listClubBookingsForReview,
   listClubs,
   listMyBookings,
   listVenueRequests,
   loginUser,
   registerUser,
   reviewActivityApplication,
+  reviewBooking,
   reviewVenueRequest,
 } from './use-cases/club-service';
 
@@ -131,6 +134,21 @@ export async function createApp(database = ':memory:', options?: { seed?: boolea
     return listMyBookings(ds, user.sub);
   });
 
+  app.get('/api/bookings/manage', async (request) => {
+    const user = requireAuth(request);
+    return listClubBookingsForReview(ds, user);
+  });
+
+  app.post('/api/bookings/:id/review', async (request) => {
+    const user = requireAuth(request);
+    const id = Number((request.params as { id: string }).id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError(400, 'invalid_id', '报名编号无效');
+    }
+    const input = reviewBookingSchema.parse(request.body);
+    return reviewBooking(ds, user, id, input);
+  });
+
   app.post('/api/bookings/:id/cancel', async (request) => {
     const user = requireAuth(request);
     const id = Number((request.params as { id: string }).id);
@@ -151,8 +169,8 @@ export async function createApp(database = ':memory:', options?: { seed?: boolea
 
   app.post('/api/activity-applications', async (request, reply) => {
     const user = requireAuth(request);
-    if (user.role !== 'student' && user.role !== 'club_leader') {
-      throw new AppError(403, 'forbidden', '学校管理员仅负责审批，请由学生或社团负责人提交活动申请');
+    if (user.role !== 'club_leader') {
+      throw new AppError(403, 'forbidden', '仅社团负责人可提交活动发布申请（学生请在活动大厅选择活动报名）');
     }
     const input = createActivityApplicationSchema.parse(request.body);
     const created = await createActivityApplication(ds, user, input);

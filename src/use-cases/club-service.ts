@@ -48,6 +48,7 @@ export interface ActivityView {
   status: string;
   myBookingId: number | null;
   myBookingStatus: string | null;
+  myBookingApprovalStatus: string | null;
   conflictBooking: ActivityConflictInfo | null;
 }
 
@@ -94,15 +95,15 @@ export async function listActivities(
   const clubMap = new Map(clubs.map((c) => [c.id, c]));
 
   let myBookings = new Map<number, Booking>();
-  let confirmedBookedActivities: Array<{ bookingId: number; activity: Activity }> = [];
+  let activeBookedActivities: Array<{ bookingId: number; activity: Activity }> = [];
   if (currentUserId) {
     const rows = await ds.getRepository(Booking).find({ where: { userId: currentUserId } });
     myBookings = new Map(rows.map((b) => [b.activityId, b]));
-    const confirmedRows = rows.filter((b) => b.status === 'confirmed');
-    if (confirmedRows.length > 0) {
+    const activeRows = rows.filter((b) => b.status === 'confirmed' && b.approvalStatus !== 'rejected');
+    if (activeRows.length > 0) {
       const allActs = await ds.getRepository(Activity).find();
       const allActMap = new Map(allActs.map((a) => [a.id, a]));
-      confirmedBookedActivities = confirmedRows
+      activeBookedActivities = activeRows
         .map((b) => {
           const act = allActMap.get(b.activityId);
           return act ? { bookingId: b.id, activity: act } : null;
@@ -114,10 +115,11 @@ export async function listActivities(
   return activities.map((act) => {
     const club = clubMap.get(act.clubId);
     const booking = myBookings.get(act.id);
+    const hasActiveBooking = Boolean(booking && booking.status === 'confirmed' && booking.approvalStatus !== 'rejected');
 
     let conflictBooking: ActivityConflictInfo | null = null;
-    if (!booking || booking.status !== 'confirmed') {
-      const hit = confirmedBookedActivities.find(
+    if (!hasActiveBooking) {
+      const hit = activeBookedActivities.find(
         (item) =>
           item.activity.id !== act.id &&
           hasDateTimeOverlap(act.startTime, act.endTime, item.activity.startTime, item.activity.endTime),
@@ -155,6 +157,7 @@ export async function listActivities(
       status: act.status,
       myBookingId: booking?.id ?? null,
       myBookingStatus: booking?.status ?? null,
+      myBookingApprovalStatus: booking?.approvalStatus ?? null,
       conflictBooking,
     };
   });
@@ -221,7 +224,7 @@ export async function bookActivity(
   input: { activityId: number; note: string },
 ) {
   if (user.role !== 'student') {
-    throw new AppError(403, 'forbidden', '仅学生账号可预约参加活动，社团负责人与学校管理员不可报名');
+    throw new AppError(403, 'forbidden', '仅学生账号可申请参加活动，社团负责人与学校管理员不可报名');
   }
 
   return ds.transaction(async (manager) => {
@@ -237,16 +240,17 @@ export async function bookActivity(
       where: { activityId: input.activityId, userId: user.sub },
     });
 
-    if (existing && existing.status === 'confirmed') {
-      throw new AppError(409, 'duplicate_booking', '你已预约过该活动，请勿重复提交');
+    if (existing && existing.status === 'confirmed' && existing.approvalStatus !== 'rejected') {
+      throw new AppError(409, 'duplicate_booking', '你已申请参加该活动，请勿重复提交');
     }
 
-    // 个人日程时间冲突校验：同一学生不能同时预约时间重叠的两场活动
-    const confirmedBookings = await bookingRepo.find({
+    // 个人日程时间冲突校验：不能同时报名时间重叠的两场有效活动
+    const activeBookings = await bookingRepo.find({
       where: { userId: user.sub, status: 'confirmed' },
     });
-    for (const booked of confirmedBookings) {
+    for (const booked of activeBookings) {
       if (booked.activityId === activity.id) continue;
+      if (booked.approvalStatus === 'rejected') continue;
       const otherAct = await actRepo.findOne({ where: { id: booked.activityId } });
       if (
         otherAct &&
@@ -256,7 +260,7 @@ export async function bookActivity(
         throw new AppError(
           409,
           'booking_time_conflict',
-          `时间冲突：你已预约同时段活动「${otherAct.title}」（${otherAct.startTime} - ${otherAct.endTime.slice(-5)}）`,
+          `时间冲突：你已申请或参加同时段活动「${otherAct.title}」（${otherAct.startTime} - ${otherAct.endTime.slice(-5)}）`,
         );
       }
     }
@@ -278,6 +282,9 @@ export async function bookActivity(
     let saved: Booking;
     if (existing) {
       existing.status = 'confirmed';
+      existing.approvalStatus = 'pending';
+      existing.reviewerId = null;
+      existing.reviewNote = '';
       existing.note = input.note;
       saved = await bookingRepo.save(existing);
     } else {
@@ -287,6 +294,9 @@ export async function bookActivity(
           userId: user.sub,
           clubId: activity.clubId,
           status: 'confirmed',
+          approvalStatus: 'pending',
+          reviewerId: null,
+          reviewNote: '',
           note: input.note,
         }),
       );
@@ -313,8 +323,10 @@ export async function listMyBookings(ds: DataSource, userId: number) {
 
   const activities = await ds.getRepository(Activity).find();
   const clubs = await ds.getRepository(Club).find();
+  const users = await ds.getRepository(User).find();
   const actMap = new Map(activities.map((a) => [a.id, a]));
   const clubMap = new Map(clubs.map((c) => [c.id, c]));
+  const userMap = new Map(users.map((u) => [u.id, u]));
 
   return bookings.map((b) => {
     const act = actMap.get(b.activityId);
@@ -324,6 +336,9 @@ export async function listMyBookings(ds: DataSource, userId: number) {
       activityId: b.activityId,
       clubId: b.clubId,
       status: b.status,
+      approvalStatus: b.approvalStatus ?? 'pending',
+      reviewNote: b.reviewNote ?? '',
+      reviewerName: b.reviewerId ? userMap.get(b.reviewerId)?.name ?? '社团负责人' : null,
       note: b.note,
       createdAt: b.createdAt,
       updatedAt: b.updatedAt,
@@ -341,6 +356,93 @@ export async function listMyBookings(ds: DataSource, userId: number) {
   });
 }
 
+export async function listClubBookingsForReview(ds: DataSource, user: AuthPayload) {
+  if (user.role !== 'club_leader') {
+    throw new AppError(403, 'forbidden', '仅社团负责人可查看并审核学生报名申请');
+  }
+
+  const bookings = await ds
+    .getRepository(Booking)
+    .find({ where: { status: 'confirmed' }, order: { updatedAt: 'DESC', id: 'DESC' } });
+  if (bookings.length === 0) return [];
+
+  const [activities, clubs, users] = await Promise.all([
+    ds.getRepository(Activity).find(),
+    ds.getRepository(Club).find(),
+    ds.getRepository(User).find(),
+  ]);
+  const actMap = new Map(activities.map((a) => [a.id, a]));
+  const clubMap = new Map(clubs.map((c) => [c.id, c]));
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  return bookings.map((b) => {
+    const act = actMap.get(b.activityId);
+    const club = clubMap.get(b.clubId);
+    const stu = userMap.get(b.userId);
+    return {
+      id: b.id,
+      activityId: b.activityId,
+      clubId: b.clubId,
+      clubName: club?.name ?? '校园社团',
+      activityTitle: act?.title ?? '活动',
+      activityStartTime: act?.startTime ?? '',
+      activityEndTime: act?.endTime ?? '',
+      activityLocation: act?.location ?? '',
+      studentName: stu?.name ?? '同学',
+      studentId: stu?.studentId ?? '',
+      department: stu?.department ?? '',
+      note: b.note,
+      approvalStatus: b.approvalStatus ?? 'pending',
+      reviewNote: b.reviewNote ?? '',
+      reviewerName: b.reviewerId ? userMap.get(b.reviewerId)?.name ?? '社团负责人' : null,
+      createdAt: b.createdAt,
+    };
+  });
+}
+
+export async function reviewBooking(
+  ds: DataSource,
+  user: AuthPayload,
+  bookingId: number,
+  input: { decision: 'approved' | 'rejected'; reviewNote: string },
+) {
+  if (user.role !== 'club_leader') {
+    throw new AppError(403, 'forbidden', '仅社团负责人可审核学生的活动报名申请');
+  }
+
+  return ds.transaction(async (manager) => {
+    const bookingRepo = manager.getRepository(Booking);
+    const booking = await bookingRepo.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new AppError(404, 'booking_not_found', '报名记录不存在');
+    }
+    if (booking.status !== 'confirmed') {
+      throw new AppError(409, 'booking_cancelled', '该学生已取消报名，无需审核');
+    }
+    if (booking.approvalStatus !== 'pending') {
+      throw new AppError(409, 'already_reviewed', '该学生报名已审核，请勿重复操作');
+    }
+
+    booking.approvalStatus = input.decision;
+    booking.reviewerId = user.sub;
+    booking.reviewNote =
+      input.reviewNote ||
+      (input.decision === 'approved' ? '社团负责人已确认名额，请按时携所需物品参加' : '名额或条件不符，已退回申请');
+
+    if (input.decision === 'rejected') {
+      await manager
+        .createQueryBuilder()
+        .update(Activity)
+        .set({ bookedCount: () => 'CASE WHEN "bookedCount" > 0 THEN "bookedCount" - 1 ELSE 0 END' })
+        .where('id = :id', { id: booking.activityId })
+        .execute();
+    }
+
+    const saved = await bookingRepo.save(booking);
+    return { booking: saved };
+  });
+}
+
 export async function cancelBooking(ds: DataSource, user: AuthPayload, bookingId: number) {
   return ds.transaction(async (manager) => {
     const bookingRepo = manager.getRepository(Booking);
@@ -355,6 +457,7 @@ export async function cancelBooking(ds: DataSource, user: AuthPayload, bookingId
       throw new AppError(409, 'already_cancelled', '该预约已取消');
     }
 
+    const wasRejected = booking.approvalStatus === 'rejected';
     const cancelRes = await manager
       .createQueryBuilder()
       .update(Booking)
@@ -366,12 +469,14 @@ export async function cancelBooking(ds: DataSource, user: AuthPayload, bookingId
       throw new AppError(409, 'already_cancelled', '该预约已取消');
     }
 
-    await manager
-      .createQueryBuilder()
-      .update(Activity)
-      .set({ bookedCount: () => 'CASE WHEN "bookedCount" > 0 THEN "bookedCount" - 1 ELSE 0 END' })
-      .where('id = :id', { id: booking.activityId })
-      .execute();
+    if (!wasRejected) {
+      await manager
+        .createQueryBuilder()
+        .update(Activity)
+        .set({ bookedCount: () => 'CASE WHEN "bookedCount" > 0 THEN "bookedCount" - 1 ELSE 0 END' })
+        .where('id = :id', { id: booking.activityId })
+        .execute();
+    }
 
     const updatedBooking = await bookingRepo.findOneOrFail({ where: { id: bookingId } });
     const updatedActivity = await manager.getRepository(Activity).findOne({
@@ -412,7 +517,7 @@ export async function createActivity(
   },
 ) {
   if (user.role !== 'admin') {
-    throw new AppError(403, 'forbidden', '仅学校管理员可直接发布活动，普通学生或社团负责人请走活动申请审批流程');
+    throw new AppError(403, 'forbidden', '仅学校管理员可直接发布活动，社团负责人请提交活动申请等待学校审批');
   }
 
   const club = await ds.getRepository(Club).findOne({ where: { id: input.clubId } });
@@ -460,9 +565,8 @@ export async function listActivityApplications(ds: DataSource) {
   return rows.map((r) => ({
     ...r,
     clubName: clubMap.get(r.clubId)?.name ?? '校园社团',
-    applicantName: userMap.get(r.applicantId)?.name ?? '学生',
+    applicantName: userMap.get(r.applicantId)?.name ?? '社团负责人',
     applicantStudentId: userMap.get(r.applicantId)?.studentId ?? '',
-    leaderReviewerName: r.leaderReviewerId ? userMap.get(r.leaderReviewerId)?.name ?? '社团负责人' : null,
     reviewerName: r.reviewerId ? userMap.get(r.reviewerId)?.name ?? '学校管理员' : null,
   }));
 }
@@ -485,8 +589,8 @@ export async function createActivityApplication(
     budgetDetail: string;
   },
 ) {
-  if (user.role !== 'student' && user.role !== 'club_leader') {
-    throw new AppError(403, 'forbidden', '学校管理员仅负责审批，请由学生或社团负责人提交活动申请');
+  if (user.role !== 'club_leader') {
+    throw new AppError(403, 'forbidden', '仅社团负责人可提交活动发布申请（学生请在活动大厅选择活动报名）');
   }
 
   const club = await ds.getRepository(Club).findOne({ where: { id: input.clubId } });
@@ -511,7 +615,6 @@ export async function createActivityApplication(
     );
   }
 
-  const isLeader = user.role === 'club_leader';
   const repo = ds.getRepository(ActivityApplication);
   const saved = await repo.save(
     repo.create({
@@ -529,9 +632,7 @@ export async function createActivityApplication(
       requiredItems: input.requiredItems,
       budgetAmount: input.budgetAmount,
       budgetDetail: input.budgetDetail,
-      status: isLeader ? 'pending_admin' : 'pending_leader',
-      leaderReviewerId: isLeader ? user.sub : null,
-      leaderReviewNote: isLeader ? '社团负责人直接发起，待学校管理员审批' : '',
+      status: 'pending',
       reviewerId: null,
       reviewNote: '',
       publishedActivityId: null,
@@ -551,8 +652,8 @@ export async function reviewActivityApplication(
   applicationId: number,
   input: { decision: 'approved' | 'rejected'; reviewNote: string },
 ) {
-  if (user.role !== 'club_leader' && user.role !== 'admin') {
-    throw new AppError(403, 'forbidden', '学生无权审批活动申请');
+  if (user.role !== 'admin') {
+    throw new AppError(403, 'forbidden', '仅学校管理员可审批社团提交的活动申请');
   }
 
   return ds.transaction(async (manager) => {
@@ -565,34 +666,7 @@ export async function reviewActivityApplication(
     if (!application) {
       throw new AppError(404, 'application_not_found', '活动申请不存在');
     }
-
-    // 第一级：社团负责人初审学生提交的申请（pending_leader -> pending_admin / rejected）
-    if (user.role === 'club_leader') {
-      if (application.status === 'pending_admin') {
-        throw new AppError(403, 'forbidden', '社团负责人发起或已初审的申请，须由学校管理员终审');
-      }
-      if (application.status !== 'pending_leader') {
-        throw new AppError(409, 'already_reviewed', '该活动申请已完成审批，请勿重复操作');
-      }
-
-      application.leaderReviewerId = user.sub;
-      application.leaderReviewNote =
-        input.reviewNote ||
-        (input.decision === 'approved' ? '社团负责人初审通过，报请学校管理员审批' : '社团负责人初审未通过');
-      application.status = input.decision === 'approved' ? 'pending_admin' : 'rejected';
-
-      const savedApp = await appRepo.save(application);
-      return {
-        application: savedApp,
-        activity: null,
-      };
-    }
-
-    // 第二级：学校管理员终审（仅处理 pending_admin -> approved 并上架 / rejected）
-    if (application.status === 'pending_leader') {
-      throw new AppError(409, 'leader_review_required', '该学生申请须先经社团负责人初审通过，再由学校管理员终审');
-    }
-    if (application.status !== 'pending_admin') {
+    if (application.status !== 'pending') {
       throw new AppError(409, 'already_reviewed', '该活动申请已完成审批，请勿重复操作');
     }
 
@@ -663,7 +737,7 @@ export async function listVenueRequests(ds: DataSource) {
   return rows.map((r) => ({
     ...r,
     clubName: clubMap.get(r.clubId)?.name ?? '校园社团',
-    applicantName: userMap.get(r.applicantId)?.name ?? '学生',
+    applicantName: userMap.get(r.applicantId)?.name ?? '社团负责人',
     reviewerName: r.reviewerId ? userMap.get(r.reviewerId)?.name ?? '管理员' : null,
   }));
 }
@@ -766,22 +840,21 @@ export async function reviewVenueRequest(
 }
 
 export async function getOverviewStats(ds: DataSource) {
-  const [clubCount, activityCount, bookingCount, pendingVenueCount, pendingLeaderCount, pendingAdminCount] =
+  const [clubCount, activityCount, bookingCount, pendingVenueCount, pendingActivityCount, pendingBookingCount] =
     await Promise.all([
       ds.getRepository(Club).count({ where: { status: 'active' } }),
       ds.getRepository(Activity).count({ where: { status: 'published' } }),
       ds.getRepository(Booking).count({ where: { status: 'confirmed' } }),
       ds.getRepository(VenueRequest).count({ where: { status: 'pending' } }),
-      ds.getRepository(ActivityApplication).count({ where: { status: 'pending_leader' } }),
-      ds.getRepository(ActivityApplication).count({ where: { status: 'pending_admin' } }),
+      ds.getRepository(ActivityApplication).count({ where: { status: 'pending' } }),
+      ds.getRepository(Booking).count({ where: { status: 'confirmed', approvalStatus: 'pending' } }),
     ]);
   return {
     clubCount,
     activityCount,
     bookingCount,
     pendingVenueCount,
-    pendingLeaderCount,
-    pendingAdminCount,
-    pendingActivityCount: pendingLeaderCount + pendingAdminCount,
+    pendingActivityCount,
+    pendingBookingCount,
   };
 }

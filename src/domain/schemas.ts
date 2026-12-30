@@ -65,6 +65,11 @@ export const reviewActivityApplicationSchema = z.object({
   reviewNote: z.string().trim().max(256).optional().default(''),
 });
 
+export const reviewBookingSchema = z.object({
+  decision: z.enum(['approved', 'rejected']),
+  reviewNote: z.string().trim().max(256).optional().default(''),
+});
+
 const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const createVenueRequestSchema = z
