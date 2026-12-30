@@ -98,3 +98,5 @@
 ### B3 批准
 
 <!-- gate-approval: 由 /approve 命令写入，学生勿手动编辑 -->
+
+<!-- gate-approval v1 h:1721744e1feca2d0 t:2026-12-30 11:57 by:姚文宇 -->
