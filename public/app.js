@@ -638,7 +638,7 @@ async function loadBookings() {
                 </div>
                 ${
                   b.requiredItems
-                    ? `<div class="panel-note" style="margin:6px 0 0;color:var(--primary)">🎒 行前携带：${escapeHtml(b.requiredItems)}</div>`
+                    ? `<div class="panel-note" style="margin:6px 0 0;color:var(--accent-bright)">🎒 行前携带：${escapeHtml(b.requiredItems)}</div>`
                     : ''
                 }
               </div>
