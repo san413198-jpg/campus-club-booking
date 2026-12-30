@@ -36,13 +36,12 @@
         <button type="button" class="nav-btn" data-view="clubs" data-roles="guest,student" id="nav-clubs">精选社团</button>
         <button type="button" class="nav-btn" data-view="bookings" data-roles="guest,student" id="nav-bookings">我的活动</button>
 
-        <!-- 社团负责人：审核学生报名 + 发布活动报校方 + 查看活动 + 场地借用 -->
+        <!-- 社团负责人：审核学生报名 + 发布活动含场地报校方 + 查看活动 -->
         <button type="button" class="nav-btn hidden" data-view="leader-bookings" data-roles="club_leader" id="nav-leader-bookings">
           审核学生报名 <span class="nav-badge hidden" id="leader-booking-badge">0</span>
         </button>
-        <button type="button" class="nav-btn hidden" data-view="apply" data-roles="club_leader" id="nav-apply">发布活动</button>
+        <button type="button" class="nav-btn hidden" data-view="apply" data-roles="club_leader" id="nav-apply">发布活动（含场地）</button>
         <button type="button" class="nav-btn hidden" data-view="activities" data-roles="club_leader" id="nav-leader-activities">查看活动</button>
-        <button type="button" class="nav-btn hidden" data-view="venues" data-roles="club_leader" id="nav-venues">场地借用</button>
 
         <!-- 学校管理员：只审批活动申请与场地申请 + 全校活动总览 -->
         <button type="button" class="nav-btn hidden" data-view="admin" data-roles="admin" id="nav-admin">
@@ -151,30 +150,30 @@
       <div class="card-grid clubs-grid" id="clubs-grid"></div>
     </section>
 
-    <!-- 视图 3：社团负责人发布活动（直接报学校管理员审批，无需社团初审） -->
+    <!-- 视图 3：社团负责人发布活动与场地联合申请（直接报学校管理员审批） -->
     <section class="view" id="view-apply">
       <div class="page-banner">
         <div>
-          <h2>社团负责人 · 发布活动申报</h2>
-          <p class="section-desc">说明活动需要携带的物品与申请资金明细，提交后由学校管理员审批通过即上架活动大厅。</p>
+          <h2>社团负责人 · 发布活动与场地联合申报</h2>
+          <p class="section-desc">活动方案与使用场地一次性提交，写明需携带物品与申请资金明细，经学校管理员审批后自动锁定场地并上架大厅。</p>
         </div>
       </div>
 
       <div class="flow-pipeline">
-        <strong>活动发布流程</strong>
+        <strong>联合申报流程</strong>
         <div class="flow-steps">
-          <span class="flow-step active">1. 社团负责人填写方案（携带物品 + 申请资金）</span>
+          <span class="flow-step active">1. 社团负责人提交活动 + 场地 + 物品 + 资金</span>
           <span class="flow-arrow">→</span>
           <span class="flow-step">2. 学校管理员审批</span>
           <span class="flow-arrow">→</span>
-          <span class="flow-step">3. 上架活动大厅供学生报名</span>
+          <span class="flow-step">3. 锁定场地并上架活动大厅</span>
         </div>
       </div>
 
       <div class="split-layout">
         <div class="panel">
-          <h3>填写活动发布方案</h3>
-          <p class="panel-note">提交时自动检测同地点是否与已上架活动时段撞期。</p>
+          <h3>填写活动与场地申请</h3>
+          <p class="panel-note">提交时自动校验所选场地在该日期时段是否已被占用。</p>
           <form id="apply-activity-form" class="stack-form">
             <label>
               <span>主办社团</span>
@@ -194,7 +193,7 @@
                 </select>
               </label>
               <label>
-                <span>名额上限</span>
+                <span>名额上限（预计人数）</span>
                 <input type="number" id="apply-capacity" min="1" max="500" value="40" required />
               </label>
             </div>
@@ -204,8 +203,17 @@
                 <input type="date" id="apply-date" value="2027-01-18" required />
               </label>
               <label>
-                <span>活动地点</span>
-                <input type="text" id="apply-location" list="venue-presets" placeholder="例如：活动中心 204" required />
+                <span>借用场地（活动地点）</span>
+                <input type="text" id="apply-location" list="venue-presets" placeholder="例如：大学生活动中心 204 排练厅" required />
+                <datalist id="venue-presets">
+                  <option value="大学生活动中心 302"></option>
+                  <option value="大学生活动中心 204 排练厅"></option>
+                  <option value="创新创业工坊 B308"></option>
+                  <option value="图书馆四楼研讨室 A"></option>
+                  <option value="艺术楼展览厅 102"></option>
+                  <option value="东区风雨操场南门"></option>
+                  <option value="中心草坪西侧舞台"></option>
+                </datalist>
               </label>
             </div>
             <div class="form-row">
@@ -240,22 +248,33 @@
               <span>活动简介与流程</span>
               <textarea id="apply-desc" rows="3" placeholder="简要说明活动内容、流程与安全注意事项..." required></textarea>
             </label>
-            <button type="submit" class="btn btn-primary btn-block" id="btn-submit-apply">提交给学校管理员审批</button>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-submit-apply">提交活动与场地申请</button>
           </form>
         </div>
 
         <div class="panel">
           <div class="panel-head">
-            <h3>我发起的活动审批进度</h3>
-            <span class="badge-subtle" id="apply-count-badge">0 条记录</span>
+            <h3>审批进度与场地排期</h3>
+            <div class="admin-tab-bar" id="leader-apply-subtabs">
+              <button type="button" class="pill active" data-leader-apply-tab="apps">我的申报 <span id="apply-count-badge">(0)</span></button>
+              <button type="button" class="pill" data-leader-apply-tab="venues">场地排期 <span id="venue-count-badge">(0)</span></button>
+            </div>
           </div>
-          <div class="filter-pills" id="apply-status-filters" style="margin-bottom: 16px;">
-            <button type="button" class="pill active" data-app-status="all">全部</button>
-            <button type="button" class="pill" data-app-status="pending">待学校审批</button>
-            <button type="button" class="pill" data-app-status="approved">已通过上架</button>
-            <button type="button" class="pill" data-app-status="rejected">已驳回</button>
+
+          <div id="leader-apply-pane-apps">
+            <div class="filter-pills" id="apply-status-filters" style="margin-bottom: 16px;">
+              <button type="button" class="pill active" data-app-status="all">全部</button>
+              <button type="button" class="pill" data-app-status="pending">待学校审批</button>
+              <button type="button" class="pill" data-app-status="approved">已通过上架</button>
+              <button type="button" class="pill" data-app-status="rejected">已驳回</button>
+            </div>
+            <div id="applications-list" class="list-stack"></div>
           </div>
-          <div id="applications-list" class="list-stack"></div>
+
+          <div id="leader-apply-pane-venues" class="hidden">
+            <p class="panel-note" style="margin-bottom:14px">以下为各社团已获批或待审的场地时段，申报活动时请避开已占用时段。</p>
+            <div id="venues-list" class="list-stack"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -281,75 +300,6 @@
       </div>
     </section>
 
-    <!-- 视图 5：场地借用（社团负责人） -->
-    <section class="view" id="view-venues">
-      <div class="page-banner">
-        <div>
-          <h2>社团场地借用与排期</h2>
-          <p class="section-desc">提交前自动校验同场地、同日期、重叠时段冲突，经学校管理员审批后生效。</p>
-        </div>
-      </div>
-
-      <div class="split-layout">
-        <div class="panel">
-          <h3>发起场地借用申请</h3>
-          <p class="panel-note">若目标时段已被批准借用，系统将自动拦截提示。</p>
-          <form id="venue-form" class="stack-form">
-            <label>
-              <span>申请社团</span>
-              <select id="venue-club-id" required></select>
-            </label>
-            <label>
-              <span>场地名称</span>
-              <input type="text" id="venue-name" list="venue-presets" placeholder="例如：大学生活动中心 302" required />
-              <datalist id="venue-presets">
-                <option value="大学生活动中心 302"></option>
-                <option value="大学生活动中心 204 排练厅"></option>
-                <option value="创新创业工坊 B308"></option>
-                <option value="图书馆四楼研讨室 A"></option>
-                <option value="艺术楼展览厅 102"></option>
-                <option value="东区风雨操场南门"></option>
-                <option value="中心草坪西侧舞台"></option>
-              </datalist>
-            </label>
-            <label>
-              <span>使用事由</span>
-              <input type="text" id="venue-purpose" placeholder="例如：社团新春联排" required />
-            </label>
-            <div class="form-row">
-              <label>
-                <span>借用日期</span>
-                <input type="date" id="venue-date" value="2027-01-08" required />
-              </label>
-              <label>
-                <span>预计人数</span>
-                <input type="number" id="venue-count" min="1" max="500" value="30" required />
-              </label>
-            </div>
-            <div class="form-row">
-              <label>
-                <span>开始时间</span>
-                <input type="time" id="venue-start" value="14:00" required />
-              </label>
-              <label>
-                <span>结束时间</span>
-                <input type="time" id="venue-end" value="16:00" required />
-              </label>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block" id="btn-submit-venue">提交场地借用申请</button>
-          </form>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <h3>场地排期与审批进度</h3>
-            <span class="badge-subtle" id="venue-count-badge">0 条记录</span>
-          </div>
-          <div id="venues-list" class="list-stack"></div>
-        </div>
-      </div>
-    </section>
-
     <!-- 视图 6：我的活动（学生专属：查看报名审核进度 & 行前携带） -->
     <section class="view" id="view-bookings">
       <div class="page-banner">
@@ -369,8 +319,8 @@
           <p class="section-desc">只负责审批社团负责人提交的活动方案（携带物品与申请资金）及场地借用申请。</p>
         </div>
         <div class="admin-tab-bar" id="admin-subtabs">
-          <button type="button" class="pill active" data-admin-tab="apps">活动发布审批 <span id="tab-badge-apps">(0)</span></button>
-          <button type="button" class="pill" data-admin-tab="venues">场地借用审批 <span id="tab-badge-venues">(0)</span></button>
+          <button type="button" class="pill active" data-admin-tab="apps">活动与场地审批 <span id="tab-badge-apps">(0)</span></button>
+          <button type="button" class="pill" data-admin-tab="venues">其他场地借用 <span id="tab-badge-venues">(0)</span></button>
         </div>
       </div>
 

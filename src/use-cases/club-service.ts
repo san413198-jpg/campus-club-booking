@@ -600,6 +600,9 @@ export async function createActivityApplication(
 
   const startTime = normalizeDateTime(input.startTime);
   const endTime = normalizeDateTime(input.endTime);
+  const bookingDate = startTime.slice(0, 10);
+  const startHHMM = startTime.slice(11, 16);
+  const endHHMM = endTime.slice(11, 16);
 
   const sameLocationActs = await ds.getRepository(Activity).find({
     where: { location: input.location, status: 'published' },
@@ -611,7 +614,21 @@ export async function createActivityApplication(
     throw new AppError(
       409,
       'activity_location_conflict',
-      `该地点在 ${conflictAct.startTime} - ${conflictAct.endTime.slice(-5)} 已有已发布活动「${conflictAct.title}」`,
+      `该场地在 ${conflictAct.startTime} - ${conflictAct.endTime.slice(-5)} 已有已上架活动「${conflictAct.title}」`,
+    );
+  }
+
+  const approvedVenues = await ds.getRepository(VenueRequest).find({
+    where: { venueName: input.location, bookingDate, status: 'approved' },
+  });
+  const conflictVenue = approvedVenues.find((v) =>
+    hasTimeOverlap(startHHMM, endHHMM, v.startTime, v.endTime),
+  );
+  if (conflictVenue) {
+    throw new AppError(
+      409,
+      'venue_time_conflict',
+      `该场地在 ${bookingDate} ${conflictVenue.startTime}-${conflictVenue.endTime} 已被批准占用（${conflictVenue.purpose}）`,
     );
   }
 
@@ -659,6 +676,7 @@ export async function reviewActivityApplication(
   return ds.transaction(async (manager) => {
     const appRepo = manager.getRepository(ActivityApplication);
     const actRepo = manager.getRepository(Activity);
+    const venueRepo = manager.getRepository(VenueRequest);
     const clubRepo = manager.getRepository(Club);
     const userRepo = manager.getRepository(User);
 
@@ -671,7 +689,13 @@ export async function reviewActivityApplication(
     }
 
     let createdActivity: Activity | null = null;
+    let createdVenue: VenueRequest | null = null;
+
     if (input.decision === 'approved') {
+      const bookingDate = application.startTime.slice(0, 10);
+      const startHHMM = application.startTime.slice(11, 16);
+      const endHHMM = application.endTime.slice(11, 16);
+
       const sameLocationActs = await actRepo.find({
         where: { location: application.location, status: 'published' },
       });
@@ -682,7 +706,21 @@ export async function reviewActivityApplication(
         throw new AppError(
           409,
           'activity_location_conflict',
-          `批准失败：该地点与已发布活动「${conflictAct.title}」（${conflictAct.startTime}）时间冲突`,
+          `批准失败：该场地与已发布活动「${conflictAct.title}」（${conflictAct.startTime}）时间冲突`,
+        );
+      }
+
+      const approvedVenues = await venueRepo.find({
+        where: { venueName: application.location, bookingDate, status: 'approved' },
+      });
+      const conflictVenue = approvedVenues.find((v) =>
+        hasTimeOverlap(startHHMM, endHHMM, v.startTime, v.endTime),
+      );
+      if (conflictVenue) {
+        throw new AppError(
+          409,
+          'venue_time_conflict',
+          `批准失败：该场地在 ${bookingDate} ${conflictVenue.startTime}-${conflictVenue.endTime} 已被占用`,
         );
       }
 
@@ -708,6 +746,24 @@ export async function reviewActivityApplication(
           status: 'published',
         }),
       );
+
+      // 同步锁定时段场地，避免活动与场地重复冲突
+      createdVenue = await venueRepo.save(
+        venueRepo.create({
+          clubId: application.clubId,
+          applicantId: application.applicantId,
+          venueName: application.location,
+          purpose: `活动场地：${application.title}`,
+          bookingDate,
+          startTime: startHHMM,
+          endTime: endHHMM,
+          expectedCount: application.capacity,
+          status: 'approved',
+          reviewerId: user.sub,
+          reviewNote: '随活动方案审批同步核准场地',
+        }),
+      );
+
       application.publishedActivityId = createdActivity.id;
     }
 
@@ -715,12 +771,13 @@ export async function reviewActivityApplication(
     application.reviewerId = user.sub;
     application.reviewNote =
       input.reviewNote ||
-      (input.decision === 'approved' ? '学校管理员审批通过，已上架活动大厅' : '活动方案或预算需进一步修改');
+      (input.decision === 'approved' ? '学校管理员审批通过，场地已锁定并上架活动大厅' : '活动方案、场地或预算需调整');
 
     const savedApp = await appRepo.save(application);
     return {
       application: savedApp,
       activity: createdActivity,
+      venueRequest: createdVenue,
     };
   });
 }

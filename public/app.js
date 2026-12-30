@@ -85,7 +85,7 @@ function categoryClass(cat) {
 
 function allowedViewsForRole(role) {
   if (role === 'admin') return ['admin', 'activities'];
-  if (role === 'club_leader') return ['leader-bookings', 'apply', 'activities', 'venues'];
+  if (role === 'club_leader') return ['leader-bookings', 'apply', 'activities'];
   return ['activities', 'clubs', 'bookings'];
 }
 
@@ -783,8 +783,8 @@ function renderLeaderBookingsList() {
   const el = document.getElementById('leader-bookings-list');
   if (!el) return;
 
-  const pending = state.leaderBookings.filter((b) => b.approvalStatus === 'pending');
-  const history = state.leaderBookings.filter((b) => b.approvalStatus !== 'pending');
+  const pending = state.leaderBookings.filter((b) => (b.approvalStatus || 'pending') === 'pending');
+  const history = state.leaderBookings.filter((b) => (b.approvalStatus || 'pending') !== 'pending');
   const countBadge = document.getElementById('leader-booking-count-badge');
   if (countBadge) countBadge.textContent = `${pending.length} 条待审核`;
 
@@ -926,7 +926,7 @@ function renderApplicationsList() {
       ? state.applications
       : state.applications.filter((a) => a.status === state.appStatusFilter);
 
-  document.getElementById('apply-count-badge').textContent = `${filtered.length} 条记录`;
+  document.getElementById('apply-count-badge').textContent = `(${filtered.length})`;
 
   if (filtered.length === 0) {
     el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无该状态的活动申请</h3><p>可以在左侧提交新的社团活动方案。</p></div>`;
@@ -1004,7 +1004,8 @@ async function loadVenueRequests() {
   state.venueRequests = list;
   renderVenueList('venues-list', false);
   renderVenueList('admin-venues-list', true);
-  document.getElementById('venue-count-badge').textContent = `${list.length} 条记录`;
+  const venueBadge = document.getElementById('venue-count-badge');
+  if (venueBadge) venueBadge.textContent = `(${list.length})`;
   const pendingCount = list.filter((r) => r.status === 'pending').length;
   const tabBadge = document.getElementById('tab-badge-venues');
   const adminBadge = document.getElementById('admin-venues-badge');
@@ -1299,7 +1300,18 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('venue-form').addEventListener('submit', async (e) => {
+  document.querySelectorAll('#leader-apply-subtabs .pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.leaderApplyTab;
+      document.querySelectorAll('#leader-apply-subtabs .pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.leaderApplyTab === tab);
+      });
+      document.getElementById('leader-apply-pane-apps').classList.toggle('hidden', tab !== 'apps');
+      document.getElementById('leader-apply-pane-venues').classList.toggle('hidden', tab !== 'venues');
+    });
+  });
+
+  document.getElementById('venue-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.user) {
       showToast('请先登录后再提交场地申请', 'error');
@@ -1340,6 +1352,9 @@ async function bootstrap() {
     }
   }
   renderAuthArea();
+  if (state.user) {
+    switchView(defaultViewForRole(state.user.role));
+  }
   await refreshAll();
 }
 

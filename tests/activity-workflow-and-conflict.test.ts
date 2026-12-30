@@ -190,7 +190,28 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
     });
     expect(adminPublishDenied.statusCode).toBe(403);
 
-    // 社团负责人发布活动（携带物品 + 申请资金）-> 直接进入待学校管理员审批（pending）
+    // 与已批准场地（大学生活动中心 302 @ 2027-01-08 14:00-16:00）重叠的活动申请会被 409 拦截
+    const venueConflictApp = await app.inject({
+      method: 'POST',
+      url: '/api/activity-applications',
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: {
+        clubId: 1,
+        title: '与已占用场地冲突的活动',
+        description: '验证活动与场地合并校验',
+        category: '文艺体育',
+        location: '大学生活动中心 302',
+        startTime: '2027-01-08 15:00',
+        endTime: '2027-01-08 17:00',
+        capacity: 30,
+        requiredItems: '自备吉他',
+        budgetAmount: 100,
+        budgetDetail: '矿泉水补给',
+      },
+    });
+    expect(venueConflictApp.statusCode).toBe(409);
+
+    // 社团负责人发布活动（活动 + 场地 + 物品 + 资金一起申请）-> 直接进入待学校管理员审批（pending）
     const leaderApply = await app.inject({
       method: 'POST',
       url: '/api/activity-applications',
@@ -222,7 +243,7 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
     });
     expect(leaderSelfReview.statusCode).toBe(403);
 
-    // 学校管理员审批通过 -> 正式上架大厅
+    // 学校管理员审批通过 -> 正式上架大厅并同步锁定场地
     const adminApprove = await app.inject({
       method: 'POST',
       url: `/api/activity-applications/${appId}/review`,
@@ -230,7 +251,13 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
       payload: { decision: 'approved', reviewNote: '经费与物资合理，准予上架' },
     });
     expect(adminApprove.statusCode).toBe(200);
-    const createdId = (adminApprove.json() as { activity: { id: number } }).activity.id;
+    const approvedData = adminApprove.json() as {
+      activity: { id: number };
+      venueRequest: { venueName: string; status: string };
+    };
+    const createdId = approvedData.activity.id;
+    expect(approvedData.venueRequest.venueName).toBe('大学生活动中心 204 排练厅');
+    expect(approvedData.venueRequest.status).toBe('approved');
 
     // 学生在活动大厅申请参加该活动 -> 状态为待社团负责人审核（pending）
     const stuJoin = await app.inject({
