@@ -462,6 +462,7 @@ export async function listActivityApplications(ds: DataSource) {
     clubName: clubMap.get(r.clubId)?.name ?? '校园社团',
     applicantName: userMap.get(r.applicantId)?.name ?? '学生',
     applicantStudentId: userMap.get(r.applicantId)?.studentId ?? '',
+    leaderReviewerName: r.leaderReviewerId ? userMap.get(r.leaderReviewerId)?.name ?? '社团负责人' : null,
     reviewerName: r.reviewerId ? userMap.get(r.reviewerId)?.name ?? '学校管理员' : null,
   }));
 }
@@ -484,8 +485,8 @@ export async function createActivityApplication(
     budgetDetail: string;
   },
 ) {
-  if (user.role !== 'club_leader') {
-    throw new AppError(403, 'forbidden', '仅社团负责人可提交活动发布申请，学生仅可参与活动，管理员仅负责审批');
+  if (user.role !== 'student' && user.role !== 'club_leader') {
+    throw new AppError(403, 'forbidden', '学校管理员仅负责审批，请由学生或社团负责人提交活动申请');
   }
 
   const club = await ds.getRepository(Club).findOne({ where: { id: input.clubId } });
@@ -510,6 +511,7 @@ export async function createActivityApplication(
     );
   }
 
+  const isLeader = user.role === 'club_leader';
   const repo = ds.getRepository(ActivityApplication);
   const saved = await repo.save(
     repo.create({
@@ -527,7 +529,9 @@ export async function createActivityApplication(
       requiredItems: input.requiredItems,
       budgetAmount: input.budgetAmount,
       budgetDetail: input.budgetDetail,
-      status: 'pending',
+      status: isLeader ? 'pending_admin' : 'pending_leader',
+      leaderReviewerId: isLeader ? user.sub : null,
+      leaderReviewNote: isLeader ? '社团负责人直接发起，待学校管理员审批' : '',
       reviewerId: null,
       reviewNote: '',
       publishedActivityId: null,
@@ -547,8 +551,8 @@ export async function reviewActivityApplication(
   applicationId: number,
   input: { decision: 'approved' | 'rejected'; reviewNote: string },
 ) {
-  if (user.role !== 'admin') {
-    throw new AppError(403, 'forbidden', '仅学校管理员可审批活动申请');
+  if (user.role !== 'club_leader' && user.role !== 'admin') {
+    throw new AppError(403, 'forbidden', '学生无权审批活动申请');
   }
 
   return ds.transaction(async (manager) => {
@@ -561,7 +565,34 @@ export async function reviewActivityApplication(
     if (!application) {
       throw new AppError(404, 'application_not_found', '活动申请不存在');
     }
-    if (application.status !== 'pending') {
+
+    // 第一级：社团负责人初审学生提交的申请（pending_leader -> pending_admin / rejected）
+    if (user.role === 'club_leader') {
+      if (application.status === 'pending_admin') {
+        throw new AppError(403, 'forbidden', '社团负责人发起或已初审的申请，须由学校管理员终审');
+      }
+      if (application.status !== 'pending_leader') {
+        throw new AppError(409, 'already_reviewed', '该活动申请已完成审批，请勿重复操作');
+      }
+
+      application.leaderReviewerId = user.sub;
+      application.leaderReviewNote =
+        input.reviewNote ||
+        (input.decision === 'approved' ? '社团负责人初审通过，报请学校管理员审批' : '社团负责人初审未通过');
+      application.status = input.decision === 'approved' ? 'pending_admin' : 'rejected';
+
+      const savedApp = await appRepo.save(application);
+      return {
+        application: savedApp,
+        activity: null,
+      };
+    }
+
+    // 第二级：学校管理员终审（仅处理 pending_admin -> approved 并上架 / rejected）
+    if (application.status === 'pending_leader') {
+      throw new AppError(409, 'leader_review_required', '该学生申请须先经社团负责人初审通过，再由学校管理员终审');
+    }
+    if (application.status !== 'pending_admin') {
       throw new AppError(409, 'already_reviewed', '该活动申请已完成审批，请勿重复操作');
     }
 
@@ -610,7 +641,7 @@ export async function reviewActivityApplication(
     application.reviewerId = user.sub;
     application.reviewNote =
       input.reviewNote ||
-      (input.decision === 'approved' ? '校团委审批通过，已上架活动大厅' : '活动方案或预算需进一步修改');
+      (input.decision === 'approved' ? '学校管理员审批通过，已上架活动大厅' : '活动方案或预算需进一步修改');
 
     const savedApp = await appRepo.save(application);
     return {
@@ -735,12 +766,22 @@ export async function reviewVenueRequest(
 }
 
 export async function getOverviewStats(ds: DataSource) {
-  const [clubCount, activityCount, bookingCount, pendingVenueCount, pendingActivityCount] = await Promise.all([
-    ds.getRepository(Club).count({ where: { status: 'active' } }),
-    ds.getRepository(Activity).count({ where: { status: 'published' } }),
-    ds.getRepository(Booking).count({ where: { status: 'confirmed' } }),
-    ds.getRepository(VenueRequest).count({ where: { status: 'pending' } }),
-    ds.getRepository(ActivityApplication).count({ where: { status: 'pending' } }),
-  ]);
-  return { clubCount, activityCount, bookingCount, pendingVenueCount, pendingActivityCount };
+  const [clubCount, activityCount, bookingCount, pendingVenueCount, pendingLeaderCount, pendingAdminCount] =
+    await Promise.all([
+      ds.getRepository(Club).count({ where: { status: 'active' } }),
+      ds.getRepository(Activity).count({ where: { status: 'published' } }),
+      ds.getRepository(Booking).count({ where: { status: 'confirmed' } }),
+      ds.getRepository(VenueRequest).count({ where: { status: 'pending' } }),
+      ds.getRepository(ActivityApplication).count({ where: { status: 'pending_leader' } }),
+      ds.getRepository(ActivityApplication).count({ where: { status: 'pending_admin' } }),
+    ]);
+  return {
+    clubCount,
+    activityCount,
+    bookingCount,
+    pendingVenueCount,
+    pendingLeaderCount,
+    pendingAdminCount,
+    pendingActivityCount: pendingLeaderCount + pendingAdminCount,
+  };
 }

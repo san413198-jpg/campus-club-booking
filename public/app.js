@@ -76,15 +76,21 @@ function roleDisplayName(role) {
   return '学生';
 }
 
+function categoryClass(cat) {
+  if (cat === '学术科技') return 'cat-tech';
+  if (cat === '志愿公益') return 'cat-volunteer';
+  return 'cat-sports';
+}
+
 function allowedViewsForRole(role) {
   if (role === 'admin') return ['admin', 'activities'];
-  if (role === 'club_leader') return ['activities', 'apply', 'venues', 'clubs'];
-  return ['activities', 'clubs', 'bookings'];
+  if (role === 'club_leader') return ['leader-review', 'apply', 'activities', 'venues', 'clubs'];
+  return ['activities', 'clubs', 'apply', 'bookings'];
 }
 
 function defaultViewForRole(role) {
   if (role === 'admin') return 'admin';
-  if (role === 'club_leader') return 'apply';
+  if (role === 'club_leader') return 'leader-review';
   return 'activities';
 }
 
@@ -107,6 +113,11 @@ function syncRoleWorkspace() {
   const secTitleEl = document.getElementById('activities-section-title');
   const secDescEl = document.getElementById('activities-section-desc');
   const smartToggles = document.getElementById('activity-smart-toggles');
+  const pipelineEl = document.getElementById('apply-flow-pipeline');
+  const applyTitleEl = document.getElementById('apply-page-title');
+  const applyDescEl = document.getElementById('apply-page-desc');
+  const applyFormTitleEl = document.getElementById('apply-form-title');
+  const applyBtnEl = document.getElementById('btn-submit-apply');
 
   document.querySelectorAll('#nav-links .nav-btn').forEach((btn) => {
     const roles = (btn.dataset.roles || '').split(',');
@@ -114,26 +125,55 @@ function syncRoleWorkspace() {
   });
 
   if (role === 'club_leader') {
-    subtitleEl.textContent = '负责人端 · 活动发布与查看';
-    heroTitleEl.innerHTML = '社团活动总览，<br />随时查看名额与筹备进度';
-    heroSubEl.textContent = '在此只读查看已上架活动的报名余量与筹备清单；如需发起新活动，请切换至「发布活动」申报物资与资金。';
-    secTitleEl.textContent = '已上架活动 · 报名实时查看';
-    secDescEl.textContent = '社团负责人仅用于发布活动与查看开展情况，不可作为学生参与报名。';
+    subtitleEl.textContent = '负责人端 · 初审与发布';
+    heroTitleEl.textContent = '社团活动总览与报名动态';
+    heroSubEl.textContent = '查看全校已上架活动余量与携带物资说明；您可在「初审学生申请」审批学生提案，或在「发布活动」直接报请学校审批。';
+    secTitleEl.textContent = '已上架活动 · 实时查看';
+    secDescEl.textContent = '社团负责人仅负责发布活动、初审学生申请与查看开展情况，不作为学生参与报名。';
     if (smartToggles) smartToggles.classList.add('hidden');
+    if (applyTitleEl) applyTitleEl.textContent = '社团负责人 · 发布活动申请';
+    if (applyDescEl) applyDescEl.textContent = '说明需携带物品与申请资金明细，提交后直接由学校管理员终审上架。';
+    if (applyFormTitleEl) applyFormTitleEl.textContent = '发布社团活动';
+    if (applyBtnEl) applyBtnEl.textContent = '提交给学校管理员审批';
   } else if (role === 'admin') {
-    subtitleEl.textContent = '校方管理端 · 审批中心';
-    heroTitleEl.innerHTML = '全校社团活动总览，<br />公开透明可追溯';
-    heroSubEl.textContent = '所有活动均经学校管理员审核预算与物资后上架；请前往「审批工作台」处理待审活动与场地申请。';
-    secTitleEl.textContent = '全校已核准活动总览';
-    secDescEl.textContent = '学校管理员仅负责审批活动与场地申请，此处提供全校活动只读总览。';
+    subtitleEl.textContent = '校方管理端 · 终审中心';
+    heroTitleEl.textContent = '全校已上架活动总览';
+    heroSubEl.textContent = '所有活动均已核准物资准备与经费预算；请前往「学校审批台」审核待终审的活动与场地借用。';
+    secTitleEl.textContent = '全校已核准活动列表';
+    secDescEl.textContent = '学校管理员仅负责审批活动与场地申请，此处为全校活动只读总览。';
     if (smartToggles) smartToggles.classList.add('hidden');
   } else {
-    subtitleEl.textContent = '学生端 · 活动参与平台';
-    heroTitleEl.innerHTML = '遇见热爱，<br />在活动大厅一键占座';
-    heroSubEl.textContent = '查看每场活动的需携带物品、预算明细与实时余量；系统自动校验个人日程冲突，防止同时段撞期。';
-    secTitleEl.textContent = '活动大厅 · 近期开放预约';
-    secDescEl.textContent = '学生仅可选择不冲突的活动参与预约；若与已约场次时段重叠，系统将自动拦截。';
+    subtitleEl.textContent = '学生端 · 活动大厅';
+    heroTitleEl.textContent = '高校社团活动大厅';
+    heroSubEl.textContent = '实时查看活动时间、场地、需携带物品与核准经费；系统自动拦截时间冲突的预约。';
+    secTitleEl.textContent = '开放预约活动';
+    secDescEl.textContent = '选择活动一键占座；若与您已约活动时段重叠，系统将自动标出并禁止重复占用。';
     if (smartToggles) smartToggles.classList.toggle('hidden', role !== 'student');
+    if (applyTitleEl) applyTitleEl.textContent = '学生 · 发起活动申请';
+    if (applyDescEl) applyDescEl.textContent = '填写活动方案、需携带物品及资金预算，提交后需先经社团负责人初审通过，再由学校管理员终审上架。';
+    if (applyFormTitleEl) applyFormTitleEl.textContent = '填写活动申请表';
+    if (applyBtnEl) applyBtnEl.textContent = '提交给社团负责人初审';
+  }
+
+  if (pipelineEl) {
+    pipelineEl.innerHTML =
+      role === 'club_leader'
+        ? `<strong>当前审批流程（社团负责人发起）</strong>
+           <div class="flow-steps">
+             <span class="flow-step active">1. 社团负责人填写方案（物品 + 资金）</span>
+             <span class="flow-arrow">→</span>
+             <span class="flow-step">2. 学校管理员审批</span>
+             <span class="flow-arrow">→</span>
+             <span class="flow-step">3. 上架活动大厅</span>
+           </div>`
+        : `<strong>当前审批流程（学生发起两级审批）</strong>
+           <div class="flow-steps">
+             <span class="flow-step active">1. 学生提交申请</span>
+             <span class="flow-arrow">→</span>
+             <span class="flow-step">2. 社团负责人初审通过</span>
+             <span class="flow-arrow">→</span>
+             <span class="flow-step">3. 学校管理员终审上架</span>
+           </div>`;
   }
 }
 
@@ -216,7 +256,9 @@ function switchView(view) {
 
   if (targetView === 'bookings') loadBookings();
   if (targetView === 'venues' || targetView === 'admin') loadVenueRequests();
-  if (targetView === 'apply' || targetView === 'admin') loadActivityApplications();
+  if (targetView === 'apply' || targetView === 'leader-review' || targetView === 'admin') {
+    loadActivityApplications();
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -238,11 +280,18 @@ async function loadStats() {
   const pendingAppsEl = document.getElementById('stat-pending-apps');
   if (pendingAppsEl) pendingAppsEl.textContent = stats.pendingActivityCount ?? 0;
 
-  const totalPending = (stats.pendingActivityCount ?? 0) + (stats.pendingVenueCount ?? 0);
-  const badge = document.getElementById('admin-pending-badge');
-  if (badge) {
-    badge.textContent = totalPending;
-    badge.classList.toggle('hidden', totalPending === 0);
+  const leaderBadge = document.getElementById('leader-pending-badge');
+  if (leaderBadge) {
+    const cnt = stats.pendingLeaderCount ?? 0;
+    leaderBadge.textContent = cnt;
+    leaderBadge.classList.toggle('hidden', cnt === 0);
+  }
+
+  const adminPending = (stats.pendingAdminCount ?? 0) + (stats.pendingVenueCount ?? 0);
+  const adminBadge = document.getElementById('admin-pending-badge');
+  if (adminBadge) {
+    adminBadge.textContent = adminPending;
+    adminBadge.classList.toggle('hidden', adminPending === 0);
   }
 }
 
@@ -286,36 +335,34 @@ function renderClubs() {
     .map((club) => {
       const pct = Math.min(100, Math.round((club.memberCount / club.maxCapacity) * 100));
       const actionFoot =
-        role === 'club_leader'
+        role === 'club_leader' || role === 'student'
           ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
               <button type="button" class="btn btn-outline btn-sm" data-filter-club="${escapeHtml(club.category)}">查看活动</button>
-              <button type="button" class="btn btn-primary btn-sm" data-apply-club="${club.id}" data-apply-cat="${escapeHtml(club.category)}">发布活动</button>
+              <button type="button" class="btn btn-primary btn-sm" data-apply-club="${club.id}" data-apply-cat="${escapeHtml(club.category)}">${role === 'club_leader' ? '发布活动' : '申请活动'}</button>
             </div>`
           : `<button type="button" class="btn btn-outline btn-sm btn-block" data-filter-club="${escapeHtml(club.category)}">查看该领域活动</button>`;
 
       return `
         <article class="card">
-          <div class="card-media">
-            <img src="${escapeHtml(club.coverImage)}" alt="${escapeHtml(club.name)}" loading="lazy" />
-            <span class="card-tag">${escapeHtml(club.category)}</span>
+          <div class="card-top-row">
+            <span class="cat-pill ${categoryClass(club.category)}">${escapeHtml(club.category)}</span>
+            <span class="seat-pill">${club.memberCount} / ${club.maxCapacity} 人</span>
           </div>
-          <div class="card-body">
-            <div class="card-eyebrow">社长 · ${escapeHtml(club.presidentName)}</div>
-            <h3 class="card-title">${escapeHtml(club.name)}</h3>
-            <p class="card-desc">${escapeHtml(club.description)}</p>
-            <div class="card-meta">
-              <div class="meta-line">${ICONS.pin}<span>${escapeHtml(club.location)}</span></div>
+          <div class="card-eyebrow">社长 · ${escapeHtml(club.presidentName)}</div>
+          <h3 class="card-title">${escapeHtml(club.name)}</h3>
+          <p class="card-desc">${escapeHtml(club.description)}</p>
+          <div class="card-meta">
+            <div class="meta-line">${ICONS.pin}<span>常规地点：${escapeHtml(club.location)}</span></div>
+          </div>
+          <div class="capacity-box">
+            <div class="capacity-labels">
+              <span>在册规模</span>
+              <strong>${pct}% 满员度</strong>
             </div>
-            <div class="capacity-box">
-              <div class="capacity-labels">
-                <span>社团成员</span>
-                <strong>${club.memberCount} / ${club.maxCapacity}</strong>
-              </div>
-              <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
-            </div>
-            <div class="card-foot">
-              ${actionFoot}
-            </div>
+            <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
+          </div>
+          <div class="card-foot">
+            ${actionFoot}
           </div>
         </article>
       `;
@@ -372,23 +419,26 @@ function renderScheduleStrip() {
 
   if (role === 'club_leader') {
     strip.innerHTML = `
-      <div class="schedule-strip-title">${ICONS.calendar}<span>社团负责人视图：可查看所有活动状态或发起新活动申报</span></div>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-strip-apply">前往发布活动</button>
+      <div class="schedule-strip-title">${ICONS.calendar}<span>社团负责人工作区：可初审学生提交的活动申请，或直接发布活动送学校审批</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-strip-leader-review">初审学生申请</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-strip-apply">发布新活动</button>
+      </div>
     `;
+    document.getElementById('btn-strip-leader-review').addEventListener('click', () => switchView('leader-review'));
     document.getElementById('btn-strip-apply').addEventListener('click', () => switchView('apply'));
     return;
   }
 
   if (role === 'admin') {
     strip.innerHTML = `
-      <div class="schedule-strip-title">${ICONS.calendar}<span>学校管理员视图：当前仅展示已通过审核的活动总览</span></div>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-strip-admin">返回审批工作台</button>
+      <div class="schedule-strip-title">${ICONS.calendar}<span>学校管理员视图：当前仅展示全校已核准上架的活动总览</span></div>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-strip-admin">返回学校审批台</button>
     `;
     document.getElementById('btn-strip-admin').addEventListener('click', () => switchView('admin'));
     return;
   }
 
-  // Student personal schedule strip
   const booked = state.activities.filter((a) => a.myBookingStatus === 'confirmed');
   if (booked.length === 0) {
     strip.innerHTML = `
@@ -473,41 +523,39 @@ function renderActivities() {
 
       return `
         <article class="card">
-          <div class="card-media">
-            <img src="${escapeHtml(act.coverImage)}" alt="${escapeHtml(act.title)}" loading="lazy" />
-            <span class="card-tag">${escapeHtml(act.category)}</span>
+          <div class="card-top-row">
+            <span class="cat-pill ${categoryClass(act.category)}">${escapeHtml(act.category)}</span>
+            <span class="seat-pill ${barClass}">${isFull ? '已报满' : `余 ${act.remaining} / ${act.capacity} 席`}</span>
           </div>
-          <div class="card-body">
-            <div class="card-eyebrow">${escapeHtml(act.clubName)} · ${escapeHtml(act.organizerName || act.clubPresident)}</div>
-            <h3 class="card-title">${escapeHtml(act.title)}</h3>
-            <p class="card-desc">${escapeHtml(act.description)}</p>
-            <div class="card-meta">
-              <div class="meta-line">${ICONS.clock}<span>${escapeHtml(act.startTime)} – ${escapeHtml(act.endTime.slice(-5))}</span></div>
-              <div class="meta-line">${ICONS.pin}<span>${escapeHtml(act.location)}</span></div>
+          <div class="card-eyebrow">${escapeHtml(act.clubName)} · ${escapeHtml(act.organizerName || act.clubPresident)}</div>
+          <h3 class="card-title">${escapeHtml(act.title)}</h3>
+          <p class="card-desc">${escapeHtml(act.description)}</p>
+          <div class="card-meta">
+            <div class="meta-line">${ICONS.clock}<span>${escapeHtml(act.startTime)} – ${escapeHtml(act.endTime.slice(-5))}</span></div>
+            <div class="meta-line">${ICONS.pin}<span>${escapeHtml(act.location)}</span></div>
+          </div>
+          <div class="card-facts">
+            <div class="fact-line">${ICONS.bag}<span><strong>携带：</strong>${escapeHtml(act.requiredItems || '按现场安排即可')}</span></div>
+            <div class="fact-line">${ICONS.wallet}<span><strong>经费：</strong>${act.budgetAmount > 0 ? `¥${act.budgetAmount}（${escapeHtml(act.budgetDetail || '活动补给')}）` : '无需额外经费'}</span></div>
+          </div>
+          ${
+            hasConflict
+              ? `<div class="conflict-banner">${ICONS.alert}<span>与已预约「${escapeHtml(act.conflictBooking.activityTitle)}」（${escapeHtml(act.conflictBooking.startTime.slice(5))}–${escapeHtml(act.conflictBooking.endTime.slice(-5))}）冲突</span></div>`
+              : ''
+          }
+          <div class="capacity-box">
+            <div class="capacity-labels">
+              <span>已报名 ${act.bookedCount} 人</span>
+              <strong class="${barClass}">${pct}%</strong>
             </div>
-            <div class="card-facts">
-              <div class="fact-line">${ICONS.bag}<span><strong>携带：</strong>${escapeHtml(act.requiredItems || '按现场安排即可')}</span></div>
-              <div class="fact-line">${ICONS.wallet}<span><strong>经费：</strong>${act.budgetAmount > 0 ? `¥${act.budgetAmount}（${escapeHtml(act.budgetDetail || '活动补给')}）` : '无需额外经费'}</span></div>
+            <div class="progress">
+              <div class="progress-bar ${barClass}" style="width:${pct}%"></div>
             </div>
-            ${
-              hasConflict
-                ? `<div class="conflict-banner">${ICONS.alert}<span>与已预约「${escapeHtml(act.conflictBooking.activityTitle)}」（${escapeHtml(act.conflictBooking.startTime.slice(5))}–${escapeHtml(act.conflictBooking.endTime.slice(-5))}）冲突</span></div>`
-                : ''
-            }
-            <div class="capacity-box">
-              <div class="capacity-labels">
-                <span>已预约 ${act.bookedCount} / ${act.capacity}</span>
-                <strong class="${barClass}">${isFull ? '已报满' : `剩余 ${act.remaining} 席`}</strong>
-              </div>
-              <div class="progress">
-                <div class="progress-bar ${barClass}" style="width:${pct}%"></div>
-              </div>
-            </div>
-            <div class="card-foot">
-              <button type="button" class="btn btn-outline btn-sm" data-detail-id="${act.id}">查看详情</button>
-              <div class="card-actions">
-                ${rightAction}
-              </div>
+          </div>
+          <div class="card-foot">
+            <button type="button" class="btn btn-outline btn-sm" data-detail-id="${act.id}">查看详情</button>
+            <div class="card-actions">
+              ${rightAction}
             </div>
           </div>
         </article>
@@ -597,9 +645,11 @@ function openDetailModal(act) {
   }
 
   body.innerHTML = `
-    <img src="${escapeHtml(act.coverImage)}" alt="${escapeHtml(act.title)}" class="detail-hero" />
-    <div class="card-eyebrow">${escapeHtml(act.clubName)} · ${escapeHtml(act.category)}</div>
-    <h2 id="detail-modal-title" class="modal-title" style="margin-bottom:6px">${escapeHtml(act.title)}</h2>
+    <div style="margin-bottom:8px;padding-right:36px">
+      <span class="cat-pill ${categoryClass(act.category)}">${escapeHtml(act.category)}</span>
+    </div>
+    <div class="card-eyebrow">${escapeHtml(act.clubName)}</div>
+    <h2 id="detail-modal-title" class="modal-title" style="margin-bottom:8px">${escapeHtml(act.title)}</h2>
     <p style="margin:0 0 12px;color:var(--ink-muted);font-size:13.5px">${escapeHtml(act.description)}</p>
 
     <div class="detail-meta-grid">
@@ -704,14 +754,18 @@ async function loadBookings() {
       ${list
         .map((b) => {
           const isConfirmed = b.status === 'confirmed';
+          const datePart = (b.activityStartTime || '').slice(5, 10) || '待定';
+          const timePart = `${(b.activityStartTime || '').slice(-5)}–${(b.activityEndTime || '').slice(-5)}`;
           return `
             <article class="ticket-card">
-              <img src="${escapeHtml(b.activityCover)}" alt="${escapeHtml(b.activityTitle)}" class="ticket-thumb" />
+              <div class="ticket-date-block">
+                <strong>${escapeHtml(datePart)}</strong>
+                <span>${escapeHtml(timePart)}</span>
+              </div>
               <div class="ticket-info">
                 <div class="card-eyebrow">${escapeHtml(b.clubName)} · 负责人 ${escapeHtml(b.organizerName || '社团负责人')}</div>
                 <h3>${escapeHtml(b.activityTitle)}</h3>
                 <div class="venue-meta">
-                  <span>${ICONS.clock} ${escapeHtml(b.activityStartTime)} – ${escapeHtml(b.activityEndTime.slice(-5))}</span>
                   <span>${ICONS.pin} ${escapeHtml(b.activityLocation)}</span>
                   ${b.note ? `<span>${ICONS.note} 备注：${escapeHtml(b.note)}</span>` : ''}
                 </div>
@@ -748,18 +802,71 @@ async function loadActivityApplications() {
   const list = await api('/api/activity-applications');
   state.applications = list;
   renderApplicationsList();
+  renderLeaderReviewList();
   renderAdminApplicationsList();
-  const pendingCount = list.filter((a) => a.status === 'pending').length;
+
+  const pendingLeader = list.filter((a) => a.status === 'pending_leader').length;
+  const pendingAdmin = list.filter((a) => a.status === 'pending_admin').length;
+
+  const leaderReviewBadge = document.getElementById('leader-review-badge');
+  if (leaderReviewBadge) leaderReviewBadge.textContent = `${pendingLeader} 条待初审`;
+
   const tabBadge = document.getElementById('tab-badge-apps');
   const adminBadge = document.getElementById('admin-apps-badge');
-  if (tabBadge) tabBadge.textContent = `(${pendingCount})`;
-  if (adminBadge) adminBadge.textContent = `${pendingCount} 条待审`;
+  if (tabBadge) tabBadge.textContent = `(${pendingAdmin})`;
+  if (adminBadge) adminBadge.textContent = `${pendingAdmin} 条待终审`;
+
+  const waitHint = document.getElementById('admin-leader-wait-hint');
+  if (waitHint) {
+    waitHint.textContent =
+      pendingLeader > 0
+        ? `仅展示已通过社团初审或社团负责人直接提交的申请（另有 ${pendingLeader} 条学生申请正等待社团负责人初审）。`
+        : '仅展示社团负责人直接发起或已通过社团初审的活动申请。';
+  }
 }
 
 function appStatusLabel(status) {
-  if (status === 'approved') return '已批准上架';
-  if (status === 'rejected') return '已驳回';
-  return '待学校审批';
+  if (status === 'pending_leader') return '待社团负责人审核';
+  if (status === 'pending_admin') return '待学校管理员审批';
+  if (status === 'approved') return '已通过并上架';
+  return '已驳回';
+}
+
+function renderAppDetailsBlock(app) {
+  const roleCls = app.applicantRole === 'club_leader' ? 'leader' : '';
+  return `
+    <div class="venue-top">
+      <div>
+        <strong>${escapeHtml(app.title)}</strong>
+        <div class="card-eyebrow" style="margin-bottom:0">
+          ${escapeHtml(app.clubName)} · ${escapeHtml(app.category)}
+          <span class="role-tag ${roleCls}">申报人：${escapeHtml(app.applicantName)}（${roleDisplayName(app.applicantRole)}）</span>
+        </div>
+      </div>
+      <span class="status-badge status-${app.status}">${appStatusLabel(app.status)}</span>
+    </div>
+    <p style="margin:2px 0;font-size:13px;color:var(--ink-muted)">${escapeHtml(app.description)}</p>
+    <div class="venue-meta">
+      <span>${ICONS.clock} ${escapeHtml(app.startTime)} – ${escapeHtml(app.endTime.slice(-5))}</span>
+      <span>${ICONS.pin} ${escapeHtml(app.location)}</span>
+      <span>${ICONS.users} 上限 ${app.capacity} 人</span>
+      <span class="budget-tag">${ICONS.wallet} ¥${app.budgetAmount}</span>
+    </div>
+    <div class="card-facts" style="margin:4px 0 0">
+      <div class="fact-line">${ICONS.bag}<span><strong>携带物品：</strong>${escapeHtml(app.requiredItems)}</span></div>
+      <div class="fact-line">${ICONS.wallet}<span><strong>资金明细：</strong>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '详见预算说明' : '无需经费'))}</span></div>
+    </div>
+    ${
+      app.leaderReviewNote
+        ? `<div class="panel-note" style="margin:4px 0 0">社团初审记录：${escapeHtml(app.leaderReviewNote)}${app.leaderReviewerName ? `（${escapeHtml(app.leaderReviewerName)}）` : ''}</div>`
+        : ''
+    }
+    ${
+      app.reviewNote
+        ? `<div class="panel-note" style="margin:2px 0 0;color:var(--primary)">校方终审意见：${escapeHtml(app.reviewNote)}${app.reviewerName ? `（${escapeHtml(app.reviewerName)}）` : ''}</div>`
+        : ''
+    }
+  `;
 }
 
 function renderApplicationsList() {
@@ -774,108 +881,112 @@ function renderApplicationsList() {
   document.getElementById('apply-count-badge').textContent = `${filtered.length} 条记录`;
 
   if (filtered.length === 0) {
-    el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无该状态的活动申请</h3><p>可以在左侧表单提交新的社团活动方案。</p></div>`;
+    el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无该状态的活动申请</h3><p>可以在左侧表单提交新的活动申请。</p></div>`;
     return;
   }
 
-  el.innerHTML = filtered
-    .map((app) => {
-      const roleCls = app.applicantRole === 'club_leader' ? 'leader' : '';
-      return `
-        <div class="venue-item">
-          <div class="venue-top">
-            <div>
-              <strong>${escapeHtml(app.title)}</strong>
-              <div class="card-eyebrow" style="margin-bottom:0">
-                ${escapeHtml(app.clubName)} · ${escapeHtml(app.category)}
-                <span class="role-tag ${roleCls}">${escapeHtml(app.applicantName)}（${roleDisplayName(app.applicantRole)}）</span>
-              </div>
-            </div>
-            <span class="status-badge status-${app.status}">${appStatusLabel(app.status)}</span>
+  el.innerHTML = filtered.map((app) => `<div class="venue-item">${renderAppDetailsBlock(app)}</div>`).join('');
+}
+
+function renderLeaderReviewList() {
+  const el = document.getElementById('leader-apps-list');
+  if (!el) return;
+
+  const pendingLeader = state.applications.filter((a) => a.status === 'pending_leader');
+  const forwardedOrDone = state.applications.filter(
+    (a) => a.applicantRole === 'student' && a.status !== 'pending_leader',
+  );
+
+  let html = '';
+  if (pendingLeader.length === 0) {
+    html += `<div class="empty-state" style="padding:28px"><h3>当前没有待初审的学生申请</h3><p>学生提交的活动方案会先出现在这里等待您审核。</p></div>`;
+  } else {
+    html += pendingLeader
+      .map(
+        (app) => `
+      <div class="venue-item">
+        ${renderAppDetailsBlock(app)}
+        <div class="review-box">
+          <input type="text" class="review-note-input" id="leader-review-note-${app.id}" placeholder="填写社团初审意见（选填，例如：方案可行，同意报请学校审批）" />
+          <div class="review-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-leader-review="${app.id}" data-decision="approved">初审通过（上报学校管理员）</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" data-leader-review="${app.id}" data-decision="rejected">驳回申请</button>
           </div>
-          <p style="margin:2px 0;font-size:13px;color:var(--ink-muted)">${escapeHtml(app.description)}</p>
-          <div class="venue-meta">
-            <span>${ICONS.clock} ${escapeHtml(app.startTime)} – ${escapeHtml(app.endTime.slice(-5))}</span>
-            <span>${ICONS.pin} ${escapeHtml(app.location)}</span>
-            <span>${ICONS.users} 上限 ${app.capacity} 人</span>
-            <span class="budget-tag">${ICONS.wallet} ¥${app.budgetAmount}</span>
-          </div>
-          <div class="card-facts" style="margin:4px 0 0">
-            <div class="fact-line">${ICONS.bag}<span><strong>携带物品：</strong>${escapeHtml(app.requiredItems)}</span></div>
-            <div class="fact-line">${ICONS.wallet}<span><strong>资金明细：</strong>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '详见预算说明' : '无需经费'))}</span></div>
-          </div>
-          ${
-            app.reviewNote
-              ? `<div class="panel-note" style="margin:4px 0 0">校方审批意见：${escapeHtml(app.reviewNote)}${app.reviewerName ? `（${escapeHtml(app.reviewerName)}）` : ''}</div>`
-              : ''
-          }
         </div>
-      `;
-    })
-    .join('');
+      </div>
+    `,
+      )
+      .join('');
+  }
+
+  if (forwardedOrDone.length > 0) {
+    html += `<h4 style="margin:14px 0 4px;font-size:13.5px;color:var(--ink-muted)">已处理的学生申请（${forwardedOrDone.length} 条）</h4>`;
+    html += forwardedOrDone.slice(0, 6).map((a) => `<div class="venue-item">${renderAppDetailsBlock(a)}</div>`).join('');
+  }
+
+  el.innerHTML = html;
+
+  el.querySelectorAll('[data-leader-review]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const appId = Number(btn.dataset.leaderReview);
+      const decision = btn.dataset.decision;
+      const noteInput = document.getElementById(`leader-review-note-${appId}`);
+      const reviewNote =
+        noteInput?.value.trim() ||
+        (decision === 'approved' ? '社团负责人初审通过，报请学校管理员审批' : '方案需修改后再提交');
+      try {
+        await api(`/api/activity-applications/${appId}/review`, {
+          method: 'POST',
+          body: JSON.stringify({ decision, reviewNote }),
+        });
+        showToast(
+          decision === 'approved' ? '初审通过！已提交学校管理员终审' : '已驳回该学生申请',
+          'success',
+        );
+        await Promise.all([loadActivityApplications(), loadStats()]);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
 }
 
 function renderAdminApplicationsList() {
   const el = document.getElementById('admin-apps-list');
   if (!el) return;
-  const pending = state.applications.filter((a) => a.status === 'pending');
-  const history = state.applications.filter((a) => a.status !== 'pending');
+  const pendingAdmin = state.applications.filter((a) => a.status === 'pending_admin');
+  const history = state.applications.filter((a) => a.status === 'approved' || a.status === 'rejected');
 
-  if (pending.length === 0 && history.length === 0) {
-    el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无活动申请记录</h3></div>`;
+  if (pendingAdmin.length === 0 && history.length === 0) {
+    el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无待终审的活动申请</h3></div>`;
     return;
   }
 
-  const renderItem = (app, isPending) => {
-    const roleCls = app.applicantRole === 'club_leader' ? 'leader' : '';
-    return `
-      <div class="venue-item">
-        <div class="venue-top">
-          <div>
-            <strong>${escapeHtml(app.title)}</strong>
-            <div class="card-eyebrow" style="margin-bottom:0">
-              ${escapeHtml(app.clubName)} · ${escapeHtml(app.category)}
-              <span class="role-tag ${roleCls}">申报人：${escapeHtml(app.applicantName)}（${roleDisplayName(app.applicantRole)}）</span>
-            </div>
-          </div>
-          <span class="status-badge status-${app.status}">${appStatusLabel(app.status)}</span>
-        </div>
-        <p style="margin:2px 0;font-size:13px;color:var(--ink-muted)">${escapeHtml(app.description)}</p>
-        <div class="venue-meta">
-          <span>${ICONS.clock} ${escapeHtml(app.startTime)} – ${escapeHtml(app.endTime.slice(-5))}</span>
-          <span>${ICONS.pin} ${escapeHtml(app.location)}</span>
-          <span>${ICONS.users} 上限 ${app.capacity} 人</span>
-          <span class="budget-tag">${ICONS.wallet} 申请资金 ¥${app.budgetAmount}</span>
-        </div>
-        <div class="card-facts" style="margin:4px 0 0">
-          <div class="fact-line">${ICONS.bag}<span><strong>需携带物品：</strong>${escapeHtml(app.requiredItems)}</span></div>
-          <div class="fact-line">${ICONS.wallet}<span><strong>经费用途：</strong>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '未另附明细' : '无需经费'))}</span></div>
-        </div>
-        ${
-          isPending
-            ? `<div class="review-box">
-                <input type="text" class="review-note-input" id="app-review-note-${app.id}" placeholder="填写校方审批意见（选填，例如：经费与安全措施核准，准予上架）" />
-                <div class="review-actions">
-                  <button type="button" class="btn btn-primary btn-sm" data-app-review="${app.id}" data-decision="approved">批准并上架活动大厅</button>
-                  <button type="button" class="btn btn-danger-soft btn-sm" data-app-review="${app.id}" data-decision="rejected">驳回申请</button>
-                </div>
-              </div>`
-            : `<div class="panel-note" style="margin:4px 0 0">审批意见：${escapeHtml(app.reviewNote)}${app.reviewerName ? `（${escapeHtml(app.reviewerName)}）` : ''}</div>`
-        }
-      </div>
-    `;
-  };
-
   let html = '';
-  if (pending.length === 0) {
-    html += `<div class="empty-state" style="padding:24px"><h3>当前没有待审批的活动申请</h3></div>`;
+  if (pendingAdmin.length === 0) {
+    html += `<div class="empty-state" style="padding:24px"><h3>当前没有待学校终审的活动申请</h3></div>`;
   } else {
-    html += pending.map((a) => renderItem(a, true)).join('');
+    html += pendingAdmin
+      .map(
+        (app) => `
+      <div class="venue-item">
+        ${renderAppDetailsBlock(app)}
+        <div class="review-box">
+          <input type="text" class="review-note-input" id="app-review-note-${app.id}" placeholder="填写校方终审意见（选填，例如：经费与安全措施核准，准予上架）" />
+          <div class="review-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-app-review="${app.id}" data-decision="approved">终审通过并上架大厅</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" data-app-review="${app.id}" data-decision="rejected">驳回申请</button>
+          </div>
+        </div>
+      </div>
+    `,
+      )
+      .join('');
   }
 
   if (history.length > 0) {
-    html += `<h4 style="margin:14px 0 4px;font-size:13.5px;color:var(--ink-muted)">近期已处理记录（${history.length} 条）</h4>`;
-    html += history.slice(0, 6).map((a) => renderItem(a, false)).join('');
+    html += `<h4 style="margin:14px 0 4px;font-size:13.5px;color:var(--ink-muted)">近期已终审记录（${history.length} 条）</h4>`;
+    html += history.slice(0, 6).map((a) => `<div class="venue-item">${renderAppDetailsBlock(a)}</div>`).join('');
   }
 
   el.innerHTML = html;
@@ -887,14 +998,14 @@ function renderAdminApplicationsList() {
       const noteInput = document.getElementById(`app-review-note-${appId}`);
       const reviewNote =
         noteInput?.value.trim() ||
-        (decision === 'approved' ? '校团委审批通过，预算与物资核准上架' : '活动方案或资金预算需调整后再报');
+        (decision === 'approved' ? '学校管理员审批通过，预算与物资核准上架' : '活动方案或资金预算需调整后再报');
 
       try {
         await api(`/api/activity-applications/${appId}/review`, {
           method: 'POST',
           body: JSON.stringify({ decision, reviewNote }),
         });
-        showToast(decision === 'approved' ? '已批准！活动已同步上架学生端大厅' : '已驳回该活动申请', 'success');
+        showToast(decision === 'approved' ? '终审通过！活动已上架活动大厅' : '已驳回该活动申请', 'success');
         await Promise.all([loadActivityApplications(), loadActivities(), loadStats()]);
       } catch (err) {
         showToast(err.message, 'error');
@@ -999,9 +1110,9 @@ function syncFilterPills(selector, activeCategory) {
 
 async function refreshAll() {
   const role = currentRole();
-  const tasks = [loadStats(), loadClubs(), loadActivities()];
+  const tasks = [loadStats(), loadClubs(), loadActivities(), loadActivityApplications()];
   if (role === 'club_leader' || role === 'admin') {
-    tasks.push(loadActivityApplications(), loadVenueRequests());
+    tasks.push(loadVenueRequests());
   }
   if (role === 'student' && state.view === 'bookings') {
     tasks.push(loadBookings());
@@ -1162,8 +1273,10 @@ function bindEvents() {
 
   document.getElementById('apply-activity-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (currentRole() !== 'club_leader') {
-      showToast('仅社团负责人可提交活动申请', 'error');
+    const role = currentRole();
+    if (role !== 'student' && role !== 'club_leader') {
+      showToast('请先登录学生或社团负责人账号后再提交活动申请', 'error');
+      openAuthModal('login');
       return;
     }
     const dateVal = document.getElementById('apply-date').value;
@@ -1183,7 +1296,6 @@ function bindEvents() {
           location: document.getElementById('apply-location').value,
           startTime: `${dateVal} ${startVal}`,
           endTime: `${dateVal} ${endVal}`,
-          coverImage: document.getElementById('apply-cover').value,
           requiredItems: document.getElementById('apply-items').value,
           budgetAmount,
           budgetDetail: budgetAmount === 0 && !budgetDetail ? '无需额外经费' : budgetDetail,
@@ -1194,7 +1306,12 @@ function bindEvents() {
       document.getElementById('apply-items').value = '';
       document.getElementById('apply-budget-detail').value = '';
       document.getElementById('apply-desc').value = '';
-      showToast('活动方案已提交！等待学校管理员审批上架', 'success');
+      showToast(
+        role === 'student'
+          ? '申请已提交！请等待社团负责人初审通过后再由学校审批'
+          : '活动方案已提交！等待学校管理员终审上架',
+        'success',
+      );
       await Promise.all([loadActivityApplications(), loadStats()]);
     } catch (err) {
       showToast(err.message, 'error');

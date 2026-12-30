@@ -151,8 +151,8 @@ export async function createApp(database = ':memory:', options?: { seed?: boolea
 
   app.post('/api/activity-applications', async (request, reply) => {
     const user = requireAuth(request);
-    if (user.role !== 'club_leader') {
-      throw new AppError(403, 'forbidden', '仅社团负责人可提交活动发布申请，学生仅可参与活动，管理员仅负责审批');
+    if (user.role !== 'student' && user.role !== 'club_leader') {
+      throw new AppError(403, 'forbidden', '学校管理员仅负责审批，请由学生或社团负责人提交活动申请');
     }
     const input = createActivityApplicationSchema.parse(request.body);
     const created = await createActivityApplication(ds, user, input);

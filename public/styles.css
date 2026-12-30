@@ -1,6 +1,6 @@
 :root {
   --bg: #eef3fa;
-  --glass: rgba(255, 255, 255, 0.72);
+  --glass: rgba(255, 255, 255, 0.74);
   --glass-strong: rgba(255, 255, 255, 0.88);
   --card-bg: rgba(255, 255, 255, 0.84);
   --surface-muted: rgba(241, 245, 249, 0.82);
@@ -12,8 +12,8 @@
 
   --border: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.14);
-  --glass-edge: rgba(255, 255, 255, 0.92);
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --glass-edge: rgba(255, 255, 255, 0.94);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
 
   --primary: #0284c7;
   --primary-hover: #0369a1;
@@ -64,7 +64,7 @@ body {
   overflow-x: hidden;
 }
 
-/* 柔和流体光晕背景（Daylight Liquid Glass 折射基底） */
+/* 柔和流体光晕背景 */
 .ambient-bg {
   position: fixed;
   inset: 0;
@@ -142,7 +142,7 @@ h1, h2, h3, h4 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   border-radius: 20px;
   background: var(--glass);
   backdrop-filter: blur(28px) saturate(190%);
@@ -206,7 +206,7 @@ h1, h2, h3, h4 {
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  padding: 7px 15px;
+  padding: 7px 14px;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -389,46 +389,25 @@ h1, h2, h3, h4 {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Hero 首屏（图片通透 + 悬浮液态玻璃控制层） */
-.hero {
+/* 纯净玻璃指挥台首屏（无图片堆砌） */
+.hero-glass {
   position: relative;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  min-height: 350px;
-  display: flex;
-  align-items: flex-end;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(240, 249, 255, 0.72) 55%, rgba(236, 253, 245, 0.74) 100%);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
   border: 1px solid var(--glass-edge);
-  box-shadow: var(--shadow-lg);
-  margin-bottom: 28px;
-}
-
-.hero-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 42%;
-}
-
-.hero-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    95deg,
-    rgba(15, 23, 42, 0.82) 0%,
-    rgba(15, 23, 42, 0.56) 52%,
-    rgba(15, 23, 42, 0.20) 100%
-  );
+  box-shadow: var(--specular), var(--shadow-md);
+  margin-bottom: 24px;
 }
 
 .hero-inner {
-  position: relative;
-  z-index: 2;
   width: 100%;
-  padding: 40px 44px;
+  padding: 34px 36px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 28px;
   flex-wrap: wrap;
@@ -439,17 +418,17 @@ h1, h2, h3, h4 {
 }
 
 .hero-copy h1 {
-  color: #fff;
-  font-size: clamp(28px, 3.6vw, 40px);
+  color: var(--ink);
+  font-size: clamp(26px, 3vw, 34px);
   font-weight: 800;
-  line-height: 1.18;
+  line-height: 1.2;
   letter-spacing: -0.03em;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .hero-sub {
-  margin: 0 0 22px;
-  color: rgba(241, 245, 249, 0.88);
+  margin: 0 0 20px;
+  color: var(--ink-muted);
   font-size: 14.5px;
   line-height: 1.65;
 }
@@ -458,12 +437,10 @@ h1, h2, h3, h4 {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
-  padding: 6px 6px 6px 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+  padding: 5px 5px 5px 15px;
   border-radius: 999px;
 }
 
@@ -488,18 +465,16 @@ h1, h2, h3, h4 {
   color: var(--ink-muted);
 }
 
-/* 悬浮液态玻璃数据条 */
 .hero-metrics {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 15px 22px;
-  background: rgba(255, 255, 255, 0.80);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.94);
+  padding: 18px 24px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-edge);
   border-radius: 18px;
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: var(--specular), var(--shadow-sm);
 }
 
 .metric {
@@ -509,7 +484,7 @@ h1, h2, h3, h4 {
 
 .metric strong {
   font-family: var(--font-mono);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.1;
   color: var(--ink);
@@ -517,16 +492,63 @@ h1, h2, h3, h4 {
 }
 
 .metric span {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--ink-muted);
   font-weight: 600;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
 .metric-divider {
   width: 1px;
-  height: 26px;
+  height: 28px;
   background: rgba(15, 23, 42, 0.10);
+}
+
+/* 两级审批流指示条 */
+.flow-pipeline {
+  background: var(--glass-strong);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-md);
+  padding: 14px 20px;
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  box-shadow: var(--specular), var(--shadow-sm);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.flow-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.flow-step.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.flow-arrow {
+  color: var(--ink-faint);
+  font-weight: 700;
 }
 
 /* 角色状态 / 个人日程条 */
@@ -668,11 +690,11 @@ h1, h2, h3, h4 {
   cursor: pointer;
 }
 
-/* 同心圆角陶瓷玻璃卡片（Apple/Linear 同心框构图） */
+/* 纯净排版玻璃卡片（无多余写真图） */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  gap: 20px;
 }
 
 .card {
@@ -681,7 +703,7 @@ h1, h2, h3, h4 {
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-lg);
-  padding: 8px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   box-shadow: var(--specular), var(--shadow-sm);
@@ -689,49 +711,63 @@ h1, h2, h3, h4 {
 }
 
 .card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   box-shadow: var(--specular), var(--shadow-md);
 }
 
-.card-media {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  border-radius: 15px;
-  overflow: hidden;
-  background: #e2e8f0;
+.card-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
-.card-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.card:hover .card-media img {
-  transform: scale(1.04);
-}
-
-.card-tag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  background: rgba(255, 255, 255, 0.86);
-  color: var(--ink);
-  border: 1px solid rgba(255, 255, 255, 0.95);
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11.5px;
   font-weight: 700;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 999px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
-.card-body {
-  padding: 14px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
+.cat-pill.cat-sports {
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+}
+
+.cat-pill.cat-tech {
+  background: rgba(20, 184, 166, 0.12);
+  color: #0f766e;
+}
+
+.cat-pill.cat-volunteer {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.seat-pill {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: rgba(15, 23, 42, 0.05);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.seat-pill.low {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.seat-pill.full {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .card-eyebrow {
@@ -744,7 +780,7 @@ h1, h2, h3, h4 {
 .card-title {
   font-size: 17px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.38;
   margin-bottom: 6px;
   color: var(--ink);
 }
@@ -1053,9 +1089,15 @@ h1, h2, h3, h4 {
   color: var(--accent);
 }
 
-.status-pending {
+.status-pending,
+.status-pending_leader {
   background: var(--amber-soft);
   color: var(--amber);
+}
+
+.status-pending_admin {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .status-cancelled,
@@ -1149,15 +1191,16 @@ h1, h2, h3, h4 {
   gap: 8px;
 }
 
+/* 登机牌式电子预约凭证（无写真图片） */
 .ticket-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .ticket-card {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) auto;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
   gap: 20px;
   align-items: center;
   background: var(--glass-strong);
@@ -1165,15 +1208,31 @@ h1, h2, h3, h4 {
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-lg);
-  padding: 12px;
+  padding: 18px 20px;
   box-shadow: var(--specular), var(--shadow-sm);
 }
 
-.ticket-thumb {
-  width: 200px;
-  height: 126px;
+.ticket-date-block {
+  background: linear-gradient(145deg, rgba(2, 132, 199, 0.10), rgba(13, 148, 136, 0.08));
+  border: 1px solid rgba(2, 132, 199, 0.14);
   border-radius: 14px;
-  object-fit: cover;
+  padding: 14px 12px;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.ticket-date-block strong {
+  display: block;
+  font-size: 17px;
+  color: var(--primary);
+  line-height: 1.2;
+}
+
+.ticket-date-block span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-secondary);
 }
 
 .ticket-info h3 {
@@ -1183,7 +1242,6 @@ h1, h2, h3, h4 {
 }
 
 .ticket-actions {
-  padding-right: 10px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1237,8 +1295,8 @@ h1, h2, h3, h4 {
 .modal {
   position: relative;
   width: 100%;
-  max-width: 450px;
-  background: rgba(255, 255, 255, 0.90);
+  max-width: 460px;
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(32px) saturate(190%);
   -webkit-backdrop-filter: blur(32px) saturate(190%);
   border: 1px solid #fff;
@@ -1248,10 +1306,10 @@ h1, h2, h3, h4 {
 }
 
 .modal-wide {
-  max-width: 590px;
-  max-height: 92vh;
+  max-width: 580px;
+  max-height: 90vh;
   overflow-y: auto;
-  padding: 22px 24px;
+  padding: 24px 26px;
 }
 
 .modal-close {
@@ -1264,7 +1322,6 @@ h1, h2, h3, h4 {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
   font-size: 20px;
   color: var(--ink-muted);
   cursor: pointer;
@@ -1356,26 +1413,18 @@ h1, h2, h3, h4 {
   background: #fff;
 }
 
-.detail-hero {
-  width: 100%;
-  height: 160px;
-  object-fit: cover;
-  border-radius: 16px;
-  margin-bottom: 12px;
-}
-
 .detail-meta-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin: 10px 0;
+  margin: 12px 0;
 }
 
 .detail-box {
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 8px 11px;
+  padding: 9px 12px;
   font-size: 12.5px;
 }
 
@@ -1383,14 +1432,14 @@ h1, h2, h3, h4 {
   display: block;
   color: var(--ink-muted);
   font-size: 11px;
-  margin-bottom: 1px;
+  margin-bottom: 2px;
 }
 
 .detail-section {
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  padding: 11px 13px;
   margin-bottom: 10px;
   font-size: 13px;
   line-height: 1.5;
@@ -1495,13 +1544,12 @@ h1, h2, h3, h4 {
     display: none;
   }
   .ticket-card {
-    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-columns: 130px minmax(0, 1fr);
   }
   .ticket-actions {
     grid-column: 1 / -1;
     flex-direction: row;
     justify-content: space-between;
-    padding-right: 0;
   }
 }
 
@@ -1517,25 +1565,24 @@ h1, h2, h3, h4 {
   .nav-links {
     order: 3;
     width: 100%;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 14px;
+  }
+  .nav-btn {
+    padding: 6px 11px;
+    font-size: 12.5px;
   }
   .hero-inner {
-    padding: 28px 22px;
+    padding: 26px 20px;
   }
   .hero-metrics {
     width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .metric-divider {
-    display: none;
-  }
   .card-grid,
   .detail-meta-grid,
   .ticket-card {
     grid-template-columns: 1fr;
-  }
-  .ticket-thumb {
-    width: 100%;
-    height: 160px;
   }
 }

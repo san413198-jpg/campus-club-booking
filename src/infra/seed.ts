@@ -53,7 +53,9 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
             requiredItems: '参演同学自备木吉他与拨片；社团统一准备户外音箱、无线话筒及暖贴',
             budgetAmount: 360,
             budgetDetail: '户外便携音箱电池 120 元 + 热饮与矿泉水补给 140 元 + 喷绘海报 100 元',
-            status: 'pending',
+            status: 'pending_admin',
+            leaderReviewerId: leaderUser.id,
+            leaderReviewNote: '社团负责人直接发起，提交校方终审',
             reviewerId: null,
             reviewNote: '',
             publishedActivityId: null,
@@ -73,12 +75,20 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
             requiredItems: '请自备笔记本电脑与充电器；现场提供多口排插及测试数据集',
             budgetAmount: 220,
             budgetDetail: '模型 API 体验券 120 元 + 参会茶歇补给 100 元',
-            status: 'pending',
+            status: 'pending_leader',
+            leaderReviewerId: null,
+            leaderReviewNote: '',
             reviewerId: null,
             reviewNote: '',
             publishedActivityId: null,
           }),
         ]);
+      }
+    } else {
+      const legacyPending = await appRepo.find({ where: { status: 'pending' as never } });
+      for (const row of legacyPending) {
+        row.status = row.applicantRole === 'club_leader' ? 'pending_admin' : 'pending_leader';
+        await appRepo.save(row);
       }
     }
     return;
@@ -355,7 +365,9 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       requiredItems: '参演同学自备木吉他与拨片；社团统一准备户外音箱、无线话筒及暖贴',
       budgetAmount: 360,
       budgetDetail: '户外便携音箱电池 120 元 + 热饮与矿泉水补给 140 元 + 喷绘海报 100 元',
-      status: 'pending',
+      status: 'pending_admin',
+      leaderReviewerId: leader.id,
+      leaderReviewNote: '社团负责人发起，待学校管理员审批',
       reviewerId: null,
       reviewNote: '',
       publishedActivityId: null,
@@ -375,7 +387,9 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       requiredItems: '请自备笔记本电脑与充电器；现场提供多口排插及测试数据集',
       budgetAmount: 220,
       budgetDetail: '模型 API 体验券 120 元 + 参会茶歇补给 100 元',
-      status: 'pending',
+      status: 'pending_leader',
+      leaderReviewerId: null,
+      leaderReviewNote: '',
       reviewerId: null,
       reviewNote: '',
       publishedActivityId: null,
