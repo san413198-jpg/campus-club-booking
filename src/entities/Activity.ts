@@ -37,6 +37,18 @@ export class Activity {
   @Column('varchar', { length: 256 })
   coverImage!: string;
 
+  @Column('varchar', { length: 500, default: '' })
+  requiredItems!: string;
+
+  @Column('integer', { default: 0 })
+  budgetAmount!: number;
+
+  @Column('varchar', { length: 500, default: '' })
+  budgetDetail!: string;
+
+  @Column('varchar', { length: 64, default: '社团负责人' })
+  organizerName!: string;
+
   @Column('varchar', { length: 16, default: 'published' })
   status!: ActivityStatus;
 

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   calcRemainingSeats,
   hashPassword,
+  hasDateTimeOverlap,
   hasTimeOverlap,
   sanitizeUser,
   signToken,
@@ -38,6 +39,12 @@ describe('领域纯规则单元测试', () => {
     expect(hasTimeOverlap('14:00', '16:00', '14:00', '16:00')).toBe(true);
     expect(hasTimeOverlap('14:00', '16:00', '16:00', '18:00')).toBe(false);
     expect(hasTimeOverlap('09:00', '11:00', '14:00', '16:00')).toBe(false);
+  });
+
+  it('跨天完整日期时间重叠判定（含 T 分隔兼容）', () => {
+    expect(hasDateTimeOverlap('2027-01-10 14:00', '2027-01-10 16:00', '2027-01-10T15:00', '2027-01-10T17:00')).toBe(true);
+    expect(hasDateTimeOverlap('2027-01-10 14:00', '2027-01-10 16:00', '2027-01-10 16:00', '2027-01-10 18:00')).toBe(false);
+    expect(hasDateTimeOverlap('2027-01-10 14:00', '2027-01-10 16:00', '2027-01-11 14:00', '2027-01-11 16:00')).toBe(false);
   });
 
   it('用户脱敏移除 passwordHash', () => {
