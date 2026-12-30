@@ -7,7 +7,8 @@ const dbPath = process.env.DATABASE_PATH || './clubhub.db';
 async function main() {
   const app = await createApp(dbPath, { seed: true });
   await app.listen({ port, host });
-  console.log(`🎓 社遇 · 高校学生社团预约系统已启动：http://localhost:${port}`);
+  console.log(`ClubHub server running at: http://localhost:${port}`);
+  console.log(`社遇 · 高校学生社团预约系统已启动：http://localhost:${port}`);
 }
 
 main().catch((err) => {
