@@ -8,27 +8,32 @@ import { seedDatabase } from './infra/seed';
 import { AppError } from './domain/errors';
 import { verifyToken, type AuthPayload } from './domain/rules';
 import {
+  createActivityApplicationSchema,
   createActivitySchema,
   createBookingSchema,
   createVenueRequestSchema,
   listFilterSchema,
   loginSchema,
   registerSchema,
+  reviewActivityApplicationSchema,
   reviewVenueRequestSchema,
 } from './domain/schemas';
 import {
   bookActivity,
   cancelBooking,
   createActivity,
+  createActivityApplication,
   createVenueRequest,
   getOverviewStats,
   getUserProfile,
   listActivities,
+  listActivityApplications,
   listClubs,
   listMyBookings,
   listVenueRequests,
   loginUser,
   registerUser,
+  reviewActivityApplication,
   reviewVenueRequest,
 } from './use-cases/club-service';
 
@@ -140,6 +145,25 @@ export async function createApp(database = ':memory:', options?: { seed?: boolea
     const input = createActivitySchema.parse(request.body);
     const created = await createActivity(ds, user, input);
     return reply.status(201).send(created);
+  });
+
+  app.get('/api/activity-applications', async () => listActivityApplications(ds));
+
+  app.post('/api/activity-applications', async (request, reply) => {
+    const user = requireAuth(request);
+    const input = createActivityApplicationSchema.parse(request.body);
+    const created = await createActivityApplication(ds, user, input);
+    return reply.status(201).send(created);
+  });
+
+  app.post('/api/activity-applications/:id/review', async (request) => {
+    const user = requireAuth(request);
+    const id = Number((request.params as { id: string }).id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError(400, 'invalid_id', '活动申请编号无效');
+    }
+    const input = reviewActivityApplicationSchema.parse(request.body);
+    return reviewActivityApplication(ds, user, id, input);
   });
 
   app.get('/api/venue-requests', async () => listVenueRequests(ds));

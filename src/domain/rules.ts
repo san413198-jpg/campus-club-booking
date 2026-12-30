@@ -6,7 +6,7 @@ export interface AuthPayload {
   sub: number;
   studentId: string;
   name: string;
-  role: 'student' | 'admin';
+  role: 'student' | 'club_leader' | 'admin';
   exp: number;
 }
 
@@ -64,6 +64,23 @@ export function hasTimeOverlap(
   bEnd: string,
 ): boolean {
   return aStart < bEnd && bStart < aEnd;
+}
+
+export function normalizeDateTime(dt: string): string {
+  return dt.trim().replace('T', ' ');
+}
+
+export function hasDateTimeOverlap(
+  aStart: string,
+  aEnd: string,
+  bStart: string,
+  bEnd: string,
+): boolean {
+  const naStart = normalizeDateTime(aStart);
+  const naEnd = normalizeDateTime(aEnd);
+  const nbStart = normalizeDateTime(bStart);
+  const nbEnd = normalizeDateTime(bEnd);
+  return naStart < nbEnd && nbStart < naEnd;
 }
 
 export function sanitizeUser<T extends { passwordHash?: string }>(user: T): Omit<T, 'passwordHash'> {

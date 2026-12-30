@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>社遇 · 高校学生社团预约系统</title>
-  <meta name="description" content="社遇 · 面向高校学生的社团活动发现、名额实时预约、个人预约管理与场地审批平台。" />
+  <title>社遇 · 高校学生社团预约与活动审批平台</title>
+  <meta name="description" content="社遇 · 面向高校学生、社团负责人与校团委管理员的社团活动大厅、个人日程防冲突预约、活动经费与物资申请审批平台。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
@@ -17,16 +17,19 @@
         <span class="brand-mark" aria-hidden="true">社</span>
         <span class="brand-text">
           <strong>社遇</strong>
-          <small>ClubHub 校园社团预约</small>
+          <small>ClubHub 校园社团平台</small>
         </span>
       </a>
 
       <nav class="nav-links" aria-label="主导航">
-        <button type="button" class="nav-btn active" data-view="activities" id="nav-activities">活动广场</button>
+        <button type="button" class="nav-btn active" data-view="activities" id="nav-activities">活动大厅</button>
         <button type="button" class="nav-btn" data-view="clubs" id="nav-clubs">精选社团</button>
+        <button type="button" class="nav-btn" data-view="apply" id="nav-apply">申请活动</button>
         <button type="button" class="nav-btn" data-view="venues" id="nav-venues">场地预约</button>
         <button type="button" class="nav-btn" data-view="bookings" id="nav-bookings">我的预约</button>
-        <button type="button" class="nav-btn admin-only hidden" data-view="admin" id="nav-admin">管理工作台</button>
+        <button type="button" class="nav-btn admin-only hidden" data-view="admin" id="nav-admin">
+          审批工作台 <span class="nav-badge hidden" id="admin-pending-badge">0</span>
+        </button>
       </nav>
 
       <div class="nav-actions" id="nav-actions">
@@ -36,20 +39,21 @@
   </header>
 
   <main class="container main-content">
-    <!-- 视图 1：活动广场 -->
+    <!-- 视图 1：活动大厅 -->
     <section class="view active" id="view-activities">
       <div class="hero">
         <img src="/images/hero-campus.jpg" alt="阳光下的现代高校学生活动中心广场" class="hero-img" />
         <div class="hero-overlay"></div>
         <div class="hero-body">
-          <h1>遇见你的热爱，<br />一键预约校园社团活动</h1>
-          <p class="hero-sub">实时掌握每一场活动的剩余席位，告别群接龙超卖与场地撞期，把时间留给真正有趣的人和事。</p>
+          <div class="hero-kicker">校园社团活动中心 · 透明筹备 · 日程防冲突</div>
+          <h1>遇见你的热爱，<br />在活动大厅一键占座</h1>
+          <p class="hero-sub">实时查看每场活动的时间地点、需携带物品与预算明细；系统自动校验个人日程冲突与名额余量，告别撞期与超卖。</p>
 
           <form class="search-bar" id="hero-search-form" role="search">
             <input
               type="search"
               id="search-input"
-              placeholder="搜索活动名称、地点或关键词，例如：吉他、机器人、摄影..."
+              placeholder="搜索活动名称、地点、携带物品或关键词，例如：吉他、机器人、笔记本..."
               aria-label="搜索社团活动"
             />
             <button type="submit" class="btn btn-accent" id="btn-search">检索活动</button>
@@ -70,20 +74,40 @@
               <strong id="stat-bookings">0</strong>
               <span>有效预约</span>
             </div>
+            <div class="metric-divider"></div>
+            <div class="metric">
+              <strong id="stat-pending-apps">0</strong>
+              <span>待校方审批</span>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- 个人日程防冲突提醒条 -->
+      <div class="schedule-strip hidden" id="schedule-strip"></div>
+
       <div class="section-head">
         <div>
-          <h2>近期开放预约</h2>
-          <p class="section-desc">所有名额由 SQLite 原子事务实时校验，确保不超卖、不重复。</p>
+          <h2>活动大厅 · 近期开放预约</h2>
+          <p class="section-desc">所有场次均经过校方审核或社团认证；如与您已预约活动时段重叠，系统将自动标红拦截。</p>
         </div>
-        <div class="filter-pills" id="activity-filters" role="tablist" aria-label="活动分类筛选">
-          <button type="button" class="pill active" data-category="全部">全部</button>
-          <button type="button" class="pill" data-category="学术科技">学术科技</button>
-          <button type="button" class="pill" data-category="文艺体育">文艺体育</button>
-          <button type="button" class="pill" data-category="志愿公益">志愿公益</button>
+        <div class="filter-toolbar">
+          <div class="filter-pills" id="activity-filters" role="tablist" aria-label="活动分类筛选">
+            <button type="button" class="pill active" data-category="全部">全部</button>
+            <button type="button" class="pill" data-category="学术科技">学术科技</button>
+            <button type="button" class="pill" data-category="文艺体育">文艺体育</button>
+            <button type="button" class="pill" data-category="志愿公益">志愿公益</button>
+          </div>
+          <div class="filter-toggles hidden" id="activity-smart-toggles">
+            <label class="toggle-chip">
+              <input type="checkbox" id="toggle-hide-conflict" />
+              <span>隐藏时段冲突</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="toggle-only-available" />
+              <span>仅看有余量</span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -95,7 +119,7 @@
       <div class="page-banner">
         <div>
           <h2>精选校园社团</h2>
-          <p class="section-desc">涵盖学术科技、文艺体育与志愿公益三大领域，找到属于你的校园共同体。</p>
+          <p class="section-desc">涵盖学术科技、文艺体育与志愿公益三大领域，可直接浏览社团活动或替社团发起活动申请。</p>
         </div>
         <div class="filter-pills" id="club-filters">
           <button type="button" class="pill active" data-category="全部">全部</button>
@@ -107,7 +131,118 @@
       <div class="card-grid clubs-grid" id="clubs-grid"></div>
     </section>
 
-    <!-- 视图 3：场地预约 -->
+    <!-- 视图 3：活动申请与发布（学生 / 社团负责人） -->
+    <section class="view" id="view-apply">
+      <div class="page-banner">
+        <div>
+          <h2>活动申请与发起中心</h2>
+          <p class="section-desc">学生或社团负责人提交活动方案，须写明「需携带物品」与「申请资金及明细」，经学校管理员审批后自动上架活动大厅。</p>
+        </div>
+      </div>
+
+      <div class="role-banner" id="apply-role-banner"></div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <h3>填写活动申请表</h3>
+          <p class="panel-note">提交前会自动校验该地点是否与已发布活动撞期；通过审批后将立即开放全校预约。</p>
+          <form id="apply-activity-form" class="stack-form">
+            <label>
+              <span>主办社团</span>
+              <select id="apply-club-id" required></select>
+            </label>
+            <label>
+              <span>活动标题</span>
+              <input type="text" id="apply-title" placeholder="例如：春季草坪民谣分享会" required />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>活动分类</span>
+                <select id="apply-category" required>
+                  <option value="文艺体育">文艺体育</option>
+                  <option value="学术科技">学术科技</option>
+                  <option value="志愿公益">志愿公益</option>
+                </select>
+              </label>
+              <label>
+                <span>名额上限</span>
+                <input type="number" id="apply-capacity" min="1" max="500" value="40" required />
+              </label>
+            </div>
+            <label>
+              <span>活动地点</span>
+              <input type="text" id="apply-location" list="venue-presets" placeholder="例如：大学生活动中心 204 排练厅" required />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>活动日期</span>
+                <input type="date" id="apply-date" value="2027-01-18" required />
+              </label>
+              <label>
+                <span>封面风格</span>
+                <select id="apply-cover">
+                  <option value="/images/hero-campus.jpg">校园阳光广场</option>
+                  <option value="/images/club-music.jpg">木吉他排练室</option>
+                  <option value="/images/club-robotics.jpg">机器人创客实验室</option>
+                  <option value="/images/club-art.jpg">光影艺术展厅</option>
+                  <option value="/images/club-sports.jpg">晨曦运动与骑行</option>
+                  <option value="/images/club-reading.jpg">图书馆圆桌共读</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                <span>开始时间</span>
+                <input type="time" id="apply-start-time" value="18:30" required />
+              </label>
+              <label>
+                <span>结束时间</span>
+                <input type="time" id="apply-end-time" value="20:30" required />
+              </label>
+            </div>
+            <label>
+              <span>活动需携带物品 / 物资准备 <em class="req">*</em></span>
+              <textarea id="apply-items" rows="2" placeholder="说明参与者需自带的物品及社团准备的物资，例如：自备水杯与笔记本；社团提供器材箱与饮水" required></textarea>
+            </label>
+            <div class="form-row">
+              <label>
+                <span>申请资金（元）<em class="req">*</em></span>
+                <input type="number" id="apply-budget" min="0" max="100000" value="300" required />
+              </label>
+              <label>
+                <span>资金类型提示</span>
+                <input type="text" value="需写明用途，0元填无需经费" disabled />
+              </label>
+            </div>
+            <label>
+              <span>资金用途明细</span>
+              <textarea id="apply-budget-detail" rows="2" placeholder="例如：物料印刷 100 元 + 饮水补给 120 元 + 设备耗材 80 元（若申请 0 元可填无）"></textarea>
+            </label>
+            <label>
+              <span>活动简介与流程</span>
+              <textarea id="apply-desc" rows="3" placeholder="详细介绍活动亮点、参与流程与安全预案..." required></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-submit-apply">提交活动申请（送学校审批）</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>活动申请与审批进度</h3>
+            <span class="badge-subtle" id="apply-count-badge">0 条申请</span>
+          </div>
+          <div class="filter-pills" id="apply-status-filters" style="margin-bottom: 16px;">
+            <button type="button" class="pill active" data-app-status="all">全部</button>
+            <button type="button" class="pill" data-app-status="pending">待学校审批</button>
+            <button type="button" class="pill" data-app-status="approved">已通过并上架</button>
+            <button type="button" class="pill" data-app-status="rejected">已驳回</button>
+          </div>
+          <div id="applications-list" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 4：场地预约 -->
     <section class="view" id="view-venues">
       <div class="page-banner">
         <div>
@@ -135,6 +270,7 @@
                 <option value="图书馆四楼研讨室 A"></option>
                 <option value="艺术楼展览厅 102"></option>
                 <option value="东区风雨操场南门"></option>
+                <option value="中心草坪西侧舞台"></option>
               </datalist>
             </label>
             <label>
@@ -175,29 +311,64 @@
       </div>
     </section>
 
-    <!-- 视图 4：我的预约 -->
+    <!-- 视图 5：我的预约 -->
     <section class="view" id="view-bookings">
       <div class="page-banner">
         <div>
-          <h2>我的预约中心</h2>
-          <p class="section-desc">查看你预约的活动详情；取消后名额会立即释放，也可随时重新预约。</p>
+          <h2>我的预约与个人日程</h2>
+          <p class="section-desc">按时间查看你已预约的活动与携带物品提示；取消后名额立即释放并解除时段占用。</p>
         </div>
       </div>
       <div id="bookings-container"></div>
     </section>
 
-    <!-- 视图 5：管理工作台 -->
+    <!-- 视图 6：学校管理员审批工作台 -->
     <section class="view" id="view-admin">
       <div class="page-banner">
         <div>
-          <h2>社团管理员工作台</h2>
-          <p class="section-desc">发布新活动至活动广场，或审批学生提交的场地借用申请。</p>
+          <h2>学校管理员审批工作台</h2>
+          <p class="section-desc">审核学生与社团负责人提交的活动方案（含携带物资与资金预算）、场地借用申请，或直接发布校级官方活动。</p>
+        </div>
+        <div class="admin-tab-bar" id="admin-subtabs">
+          <button type="button" class="pill active" data-admin-tab="apps">活动申请审批 <span id="tab-badge-apps">(0)</span></button>
+          <button type="button" class="pill" data-admin-tab="venues">场地借用审批 <span id="tab-badge-venues">(0)</span></button>
+          <button type="button" class="pill" data-admin-tab="direct">直发官方活动</button>
         </div>
       </div>
 
-      <div class="split-layout">
+      <!-- 子页签 1：活动申请审批 -->
+      <div class="admin-pane active" id="admin-pane-apps">
         <div class="panel">
-          <h3>发布新活动</h3>
+          <div class="panel-head">
+            <div>
+              <h3>待审批活动申请队列</h3>
+              <p class="panel-note" style="margin-bottom:0">重点核查活动时间地点是否撞期、携带物资是否安全合规、申请资金预算是否合理。</p>
+            </div>
+            <span class="badge-subtle" id="admin-apps-badge">0 条待审</span>
+          </div>
+          <div id="admin-apps-list" class="list-stack"></div>
+        </div>
+      </div>
+
+      <!-- 子页签 2：场地借用审批 -->
+      <div class="admin-pane" id="admin-pane-venues">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>待审批场地借用队列</h3>
+              <p class="panel-note" style="margin-bottom:0">批准前系统会二次校验同场地、同日期、同时间段的冲突情况。</p>
+            </div>
+            <span class="badge-subtle" id="admin-venues-badge">0 条待审</span>
+          </div>
+          <div id="admin-venues-list" class="list-stack"></div>
+        </div>
+      </div>
+
+      <!-- 子页签 3：管理员直接发布活动 -->
+      <div class="admin-pane" id="admin-pane-direct">
+        <div class="panel" style="max-width: 680px;">
+          <h3>直接发布校级 / 社团活动</h3>
+          <p class="panel-note">学校管理员直接发布的活动无需二次审批，将立即在活动大厅展示。</p>
           <form id="activity-form" class="stack-form">
             <label>
               <span>主办社团</span>
@@ -223,28 +394,42 @@
             </div>
             <label>
               <span>活动地点</span>
-              <input type="text" id="act-location" placeholder="例如：中心草坪西侧" required />
+              <input type="text" id="act-location" list="venue-presets" placeholder="例如：中心草坪西侧" required />
             </label>
             <div class="form-row">
               <label>
-                <span>开始时间</span>
+                <span>开始时间（YYYY-MM-DD HH:mm）</span>
                 <input type="text" id="act-start" value="2027-01-15 18:30" required />
               </label>
               <label>
-                <span>结束时间</span>
+                <span>结束时间（YYYY-MM-DD HH:mm）</span>
                 <input type="text" id="act-end" value="2027-01-15 20:30" required />
               </label>
             </div>
             <label>
-              <span>封面图</span>
-              <select id="act-cover">
-                <option value="/images/hero-campus.jpg">校园阳光广场</option>
-                <option value="/images/club-music.jpg">木吉他排练室</option>
-                <option value="/images/club-robotics.jpg">机器人创客实验室</option>
-                <option value="/images/club-art.jpg">光影艺术展厅</option>
-                <option value="/images/club-sports.jpg">晨曦运动与骑行</option>
-                <option value="/images/club-reading.jpg">图书馆圆桌共读</option>
-              </select>
+              <span>需携带物品 / 物资说明</span>
+              <input type="text" id="act-items" placeholder="例如：自带水杯与学生证；现场提供器材" />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>核准经费（元）</span>
+                <input type="number" id="act-budget" min="0" max="100000" value="200" />
+              </label>
+              <label>
+                <span>封面图</span>
+                <select id="act-cover">
+                  <option value="/images/hero-campus.jpg">校园阳光广场</option>
+                  <option value="/images/club-music.jpg">木吉他排练室</option>
+                  <option value="/images/club-robotics.jpg">机器人创客实验室</option>
+                  <option value="/images/club-art.jpg">光影艺术展厅</option>
+                  <option value="/images/club-sports.jpg">晨曦运动与骑行</option>
+                  <option value="/images/club-reading.jpg">图书馆圆桌共读</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>经费用途明细</span>
+              <input type="text" id="act-budget-detail" placeholder="例如：现场物资与饮水补给" />
             </label>
             <label>
               <span>活动简介</span>
@@ -253,11 +438,6 @@
             <button type="submit" class="btn btn-primary btn-block" id="btn-publish-activity">立即发布活动</button>
           </form>
         </div>
-
-        <div class="panel">
-          <h3>待审批场地队列</h3>
-          <div id="admin-venues-list" class="list-stack"></div>
-        </div>
       </div>
     </section>
   </main>
@@ -265,12 +445,13 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <strong>社遇 · 高校学生社团预约系统</strong>
+        <strong>社遇 · 高校学生社团预约与活动审批平台</strong>
         <p>基于 Fastify + TypeORM (Code First) + SQLite + Zod + Vitest 构建</p>
       </div>
       <div class="footer-meta">
-        <span>演示学生：20260001 / 123456</span>
-        <span>管理员：admin01 / admin123</span>
+        <span>学生：20260001 / 123456</span>
+        <span>社团负责人：leader01 / 123456</span>
+        <span>学校管理员：admin01 / admin123</span>
       </div>
     </div>
   </footer>
@@ -287,7 +468,7 @@
 
       <form id="login-form" class="stack-form">
         <label>
-          <span>学号 / 管理员账号</span>
+          <span>学号 / 负责人 / 管理员账号</span>
           <input type="text" id="login-student-id" placeholder="例如：20260001" required />
         </label>
         <label>
@@ -297,9 +478,10 @@
         <button type="submit" class="btn btn-primary btn-block" id="btn-submit-login">登录</button>
 
         <div class="demo-accounts">
-          <span class="demo-label">快捷体验账号：</span>
+          <span class="demo-label">快捷体验身份：</span>
           <button type="button" class="demo-chip" id="fill-student">学生 · 20260001</button>
-          <button type="button" class="demo-chip" id="fill-admin">管理员 · admin01</button>
+          <button type="button" class="demo-chip" id="fill-leader">社团负责人 · leader01</button>
+          <button type="button" class="demo-chip" id="fill-admin">学校管理员 · admin01</button>
         </div>
       </form>
 
@@ -331,6 +513,7 @@
       <button type="button" class="modal-close" id="btn-close-booking" aria-label="关闭弹窗">×</button>
       <h2 id="booking-modal-title" class="modal-title">确认预约活动</h2>
       <p id="booking-modal-subtitle" class="panel-note"></p>
+      <div class="info-callout hidden" id="booking-modal-items"></div>
       <form id="booking-form" class="stack-form">
         <label>
           <span>留言备注（选填）</span>
@@ -338,6 +521,14 @@
         </label>
         <button type="submit" class="btn btn-primary btn-block" id="btn-confirm-booking">确认占座</button>
       </form>
+    </div>
+  </div>
+
+  <!-- 活动详情弹窗 -->
+  <div class="modal-backdrop hidden" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="modal modal-wide">
+      <button type="button" class="modal-close" id="btn-close-detail" aria-label="关闭弹窗">×</button>
+      <div id="detail-modal-body"></div>
     </div>
   </div>
 

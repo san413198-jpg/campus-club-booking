@@ -4,16 +4,27 @@ import { Club } from '../entities/Club';
 import { Activity } from '../entities/Activity';
 import { Booking } from '../entities/Booking';
 import { VenueRequest } from '../entities/VenueRequest';
+import { ActivityApplication } from '../entities/ActivityApplication';
 import { AppError } from '../domain/errors';
 import {
   calcRemainingSeats,
   hashPassword,
+  hasDateTimeOverlap,
   hasTimeOverlap,
+  normalizeDateTime,
   sanitizeUser,
   signToken,
   verifyPassword,
   type AuthPayload,
 } from '../domain/rules';
+
+export interface ActivityConflictInfo {
+  bookingId: number;
+  activityId: number;
+  activityTitle: string;
+  startTime: string;
+  endTime: string;
+}
 
 export interface ActivityView {
   id: number;
@@ -30,9 +41,14 @@ export interface ActivityView {
   bookedCount: number;
   remaining: number;
   coverImage: string;
+  requiredItems: string;
+  budgetAmount: number;
+  budgetDetail: string;
+  organizerName: string;
   status: string;
   myBookingId: number | null;
   myBookingStatus: string | null;
+  conflictBooking: ActivityConflictInfo | null;
 }
 
 export async function listClubs(
@@ -65,7 +81,10 @@ export async function listActivities(
   }
   if (filter.q && filter.q.trim().length > 0) {
     const kw = `%${filter.q.trim()}%`;
-    qb.andWhere('(act.title LIKE :kw OR act.description LIKE :kw OR act.location LIKE :kw)', { kw });
+    qb.andWhere(
+      '(act.title LIKE :kw OR act.description LIKE :kw OR act.location LIKE :kw OR act.requiredItems LIKE :kw)',
+      { kw },
+    );
   }
 
   const activities = await qb.orderBy('act.startTime', 'ASC').getMany();
@@ -75,14 +94,45 @@ export async function listActivities(
   const clubMap = new Map(clubs.map((c) => [c.id, c]));
 
   let myBookings = new Map<number, Booking>();
+  let confirmedBookedActivities: Array<{ bookingId: number; activity: Activity }> = [];
   if (currentUserId) {
     const rows = await ds.getRepository(Booking).find({ where: { userId: currentUserId } });
     myBookings = new Map(rows.map((b) => [b.activityId, b]));
+    const confirmedRows = rows.filter((b) => b.status === 'confirmed');
+    if (confirmedRows.length > 0) {
+      const allActs = await ds.getRepository(Activity).find();
+      const allActMap = new Map(allActs.map((a) => [a.id, a]));
+      confirmedBookedActivities = confirmedRows
+        .map((b) => {
+          const act = allActMap.get(b.activityId);
+          return act ? { bookingId: b.id, activity: act } : null;
+        })
+        .filter((x): x is { bookingId: number; activity: Activity } => x !== null);
+    }
   }
 
   return activities.map((act) => {
     const club = clubMap.get(act.clubId);
     const booking = myBookings.get(act.id);
+
+    let conflictBooking: ActivityConflictInfo | null = null;
+    if (!booking || booking.status !== 'confirmed') {
+      const hit = confirmedBookedActivities.find(
+        (item) =>
+          item.activity.id !== act.id &&
+          hasDateTimeOverlap(act.startTime, act.endTime, item.activity.startTime, item.activity.endTime),
+      );
+      if (hit) {
+        conflictBooking = {
+          bookingId: hit.bookingId,
+          activityId: hit.activity.id,
+          activityTitle: hit.activity.title,
+          startTime: hit.activity.startTime,
+          endTime: hit.activity.endTime,
+        };
+      }
+    }
+
     return {
       id: act.id,
       clubId: act.clubId,
@@ -98,9 +148,14 @@ export async function listActivities(
       bookedCount: act.bookedCount,
       remaining: calcRemainingSeats(act.capacity, act.bookedCount),
       coverImage: act.coverImage,
+      requiredItems: act.requiredItems || '',
+      budgetAmount: act.budgetAmount ?? 0,
+      budgetDetail: act.budgetDetail || '',
+      organizerName: act.organizerName || club?.presidentName || '社团负责人',
       status: act.status,
       myBookingId: booking?.id ?? null,
       myBookingStatus: booking?.status ?? null,
+      conflictBooking,
     };
   });
 }
@@ -182,6 +237,26 @@ export async function bookActivity(
       throw new AppError(409, 'duplicate_booking', '你已预约过该活动，请勿重复提交');
     }
 
+    // 个人日程时间冲突校验：同一学生不能同时预约时间重叠的两场活动
+    const confirmedBookings = await bookingRepo.find({
+      where: { userId: user.sub, status: 'confirmed' },
+    });
+    for (const booked of confirmedBookings) {
+      if (booked.activityId === activity.id) continue;
+      const otherAct = await actRepo.findOne({ where: { id: booked.activityId } });
+      if (
+        otherAct &&
+        otherAct.status === 'published' &&
+        hasDateTimeOverlap(activity.startTime, activity.endTime, otherAct.startTime, otherAct.endTime)
+      ) {
+        throw new AppError(
+          409,
+          'booking_time_conflict',
+          `时间冲突：你已预约同时段活动「${otherAct.title}」（${otherAct.startTime} - ${otherAct.endTime.slice(-5)}）`,
+        );
+      }
+    }
+
     const updateRes = await manager
       .createQueryBuilder()
       .update(Activity)
@@ -253,6 +328,9 @@ export async function listMyBookings(ds: DataSource, userId: number) {
       activityStartTime: act?.startTime ?? '',
       activityEndTime: act?.endTime ?? '',
       activityCover: act?.coverImage ?? '/images/hero-campus.jpg',
+      requiredItems: act?.requiredItems ?? '',
+      budgetAmount: act?.budgetAmount ?? 0,
+      organizerName: act?.organizerName ?? club?.presidentName ?? '社团负责人',
       clubName: club?.name ?? '校园社团',
       remaining: act ? calcRemainingSeats(act.capacity, act.bookedCount) : 0,
     };
@@ -323,10 +401,14 @@ export async function createActivity(
     endTime: string;
     capacity: number;
     coverImage: string;
+    requiredItems?: string;
+    budgetAmount?: number;
+    budgetDetail?: string;
+    organizerName?: string;
   },
 ) {
   if (user.role !== 'admin') {
-    throw new AppError(403, 'forbidden', '仅社团管理员可发布新活动');
+    throw new AppError(403, 'forbidden', '仅学校管理员可直接发布活动，普通学生或社团负责人请走活动申请审批流程');
   }
 
   const club = await ds.getRepository(Club).findOne({ where: { id: input.clubId } });
@@ -342,11 +424,15 @@ export async function createActivity(
       description: input.description,
       category: input.category,
       location: input.location,
-      startTime: input.startTime,
-      endTime: input.endTime,
+      startTime: normalizeDateTime(input.startTime),
+      endTime: normalizeDateTime(input.endTime),
       capacity: input.capacity,
       bookedCount: 0,
       coverImage: input.coverImage || club.coverImage,
+      requiredItems: input.requiredItems ?? '',
+      budgetAmount: input.budgetAmount ?? 0,
+      budgetDetail: input.budgetDetail ?? '',
+      organizerName: input.organizerName || user.name || club.presidentName,
       status: 'published',
     }),
   );
@@ -356,6 +442,174 @@ export async function createActivity(
     clubName: club.name,
     remaining: calcRemainingSeats(created.capacity, created.bookedCount),
   };
+}
+
+export async function listActivityApplications(ds: DataSource) {
+  const rows = await ds
+    .getRepository(ActivityApplication)
+    .find({ order: { createdAt: 'DESC', id: 'DESC' } });
+  const clubs = await ds.getRepository(Club).find();
+  const users = await ds.getRepository(User).find();
+  const clubMap = new Map(clubs.map((c) => [c.id, c]));
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  return rows.map((r) => ({
+    ...r,
+    clubName: clubMap.get(r.clubId)?.name ?? '校园社团',
+    applicantName: userMap.get(r.applicantId)?.name ?? '学生',
+    applicantStudentId: userMap.get(r.applicantId)?.studentId ?? '',
+    reviewerName: r.reviewerId ? userMap.get(r.reviewerId)?.name ?? '学校管理员' : null,
+  }));
+}
+
+export async function createActivityApplication(
+  ds: DataSource,
+  user: AuthPayload,
+  input: {
+    clubId: number;
+    title: string;
+    description: string;
+    category: string;
+    location: string;
+    startTime: string;
+    endTime: string;
+    capacity: number;
+    coverImage: string;
+    requiredItems: string;
+    budgetAmount: number;
+    budgetDetail: string;
+  },
+) {
+  const club = await ds.getRepository(Club).findOne({ where: { id: input.clubId } });
+  if (!club) {
+    throw new AppError(404, 'club_not_found', '所选社团不存在');
+  }
+
+  const startTime = normalizeDateTime(input.startTime);
+  const endTime = normalizeDateTime(input.endTime);
+
+  const sameLocationActs = await ds.getRepository(Activity).find({
+    where: { location: input.location, status: 'published' },
+  });
+  const conflictAct = sameLocationActs.find((a) =>
+    hasDateTimeOverlap(startTime, endTime, a.startTime, a.endTime),
+  );
+  if (conflictAct) {
+    throw new AppError(
+      409,
+      'activity_location_conflict',
+      `该地点在 ${conflictAct.startTime} - ${conflictAct.endTime.slice(-5)} 已有已发布活动「${conflictAct.title}」`,
+    );
+  }
+
+  const repo = ds.getRepository(ActivityApplication);
+  const saved = await repo.save(
+    repo.create({
+      clubId: input.clubId,
+      applicantId: user.sub,
+      applicantRole: user.role,
+      title: input.title,
+      description: input.description,
+      category: input.category,
+      location: input.location,
+      startTime,
+      endTime,
+      capacity: input.capacity,
+      coverImage: input.coverImage || club.coverImage,
+      requiredItems: input.requiredItems,
+      budgetAmount: input.budgetAmount,
+      budgetDetail: input.budgetDetail,
+      status: 'pending',
+      reviewerId: null,
+      reviewNote: '',
+      publishedActivityId: null,
+    }),
+  );
+
+  return {
+    ...saved,
+    clubName: club.name,
+    applicantName: user.name,
+  };
+}
+
+export async function reviewActivityApplication(
+  ds: DataSource,
+  user: AuthPayload,
+  applicationId: number,
+  input: { decision: 'approved' | 'rejected'; reviewNote: string },
+) {
+  if (user.role !== 'admin') {
+    throw new AppError(403, 'forbidden', '仅学校管理员可审批活动申请');
+  }
+
+  return ds.transaction(async (manager) => {
+    const appRepo = manager.getRepository(ActivityApplication);
+    const actRepo = manager.getRepository(Activity);
+    const clubRepo = manager.getRepository(Club);
+    const userRepo = manager.getRepository(User);
+
+    const application = await appRepo.findOne({ where: { id: applicationId } });
+    if (!application) {
+      throw new AppError(404, 'application_not_found', '活动申请不存在');
+    }
+    if (application.status !== 'pending') {
+      throw new AppError(409, 'already_reviewed', '该活动申请已完成审批，请勿重复操作');
+    }
+
+    let createdActivity: Activity | null = null;
+    if (input.decision === 'approved') {
+      const sameLocationActs = await actRepo.find({
+        where: { location: application.location, status: 'published' },
+      });
+      const conflictAct = sameLocationActs.find((a) =>
+        hasDateTimeOverlap(application.startTime, application.endTime, a.startTime, a.endTime),
+      );
+      if (conflictAct) {
+        throw new AppError(
+          409,
+          'activity_location_conflict',
+          `批准失败：该地点与已发布活动「${conflictAct.title}」（${conflictAct.startTime}）时间冲突`,
+        );
+      }
+
+      const club = await clubRepo.findOne({ where: { id: application.clubId } });
+      const applicant = await userRepo.findOne({ where: { id: application.applicantId } });
+
+      createdActivity = await actRepo.save(
+        actRepo.create({
+          clubId: application.clubId,
+          title: application.title,
+          description: application.description,
+          category: application.category,
+          location: application.location,
+          startTime: application.startTime,
+          endTime: application.endTime,
+          capacity: application.capacity,
+          bookedCount: 0,
+          coverImage: application.coverImage || club?.coverImage || '/images/hero-campus.jpg',
+          requiredItems: application.requiredItems,
+          budgetAmount: application.budgetAmount,
+          budgetDetail: application.budgetDetail,
+          organizerName: applicant?.name || club?.presidentName || '社团负责人',
+          status: 'published',
+        }),
+      );
+      application.publishedActivityId = createdActivity.id;
+    }
+
+    application.status = input.decision;
+    application.reviewerId = user.sub;
+    application.reviewNote =
+      input.reviewNote ||
+      (input.decision === 'approved' ? '校团委审批通过，已上架活动大厅' : '活动方案或预算需进一步修改');
+
+    const savedApp = await appRepo.save(application);
+    return {
+      application: savedApp,
+      activity: createdActivity,
+    };
+  });
 }
 
 export async function listVenueRequests(ds: DataSource) {
@@ -435,7 +689,7 @@ export async function reviewVenueRequest(
   input: { decision: 'approved' | 'rejected'; reviewNote: string },
 ) {
   if (user.role !== 'admin') {
-    throw new AppError(403, 'forbidden', '仅社团管理员可审批场地申请');
+    throw new AppError(403, 'forbidden', '仅学校管理员可审批场地申请');
   }
 
   return ds.transaction(async (manager) => {
@@ -473,11 +727,12 @@ export async function reviewVenueRequest(
 }
 
 export async function getOverviewStats(ds: DataSource) {
-  const [clubCount, activityCount, bookingCount, pendingVenueCount] = await Promise.all([
+  const [clubCount, activityCount, bookingCount, pendingVenueCount, pendingActivityCount] = await Promise.all([
     ds.getRepository(Club).count({ where: { status: 'active' } }),
     ds.getRepository(Activity).count({ where: { status: 'published' } }),
     ds.getRepository(Booking).count({ where: { status: 'confirmed' } }),
     ds.getRepository(VenueRequest).count({ where: { status: 'pending' } }),
+    ds.getRepository(ActivityApplication).count({ where: { status: 'pending' } }),
   ]);
-  return { clubCount, activityCount, bookingCount, pendingVenueCount };
+  return { clubCount, activityCount, bookingCount, pendingVenueCount, pendingActivityCount };
 }
