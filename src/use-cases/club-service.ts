@@ -220,6 +220,10 @@ export async function bookActivity(
   user: AuthPayload,
   input: { activityId: number; note: string },
 ) {
+  if (user.role !== 'student') {
+    throw new AppError(403, 'forbidden', '仅学生账号可预约参加活动，社团负责人与学校管理员不可报名');
+  }
+
   return ds.transaction(async (manager) => {
     const actRepo = manager.getRepository(Activity);
     const bookingRepo = manager.getRepository(Booking);
@@ -480,6 +484,10 @@ export async function createActivityApplication(
     budgetDetail: string;
   },
 ) {
+  if (user.role !== 'club_leader') {
+    throw new AppError(403, 'forbidden', '仅社团负责人可提交活动发布申请，学生仅可参与活动，管理员仅负责审批');
+  }
+
   const club = await ds.getRepository(Club).findOne({ where: { id: input.clubId } });
   if (!club) {
     throw new AppError(404, 'club_not_found', '所选社团不存在');

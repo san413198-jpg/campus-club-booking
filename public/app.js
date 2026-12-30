@@ -17,6 +17,17 @@ const state = {
   pendingBookingActivity: null,
 };
 
+const ICONS = {
+  clock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
+  bag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
+  wallet: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>`,
+  calendar: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`,
+  users: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  alert: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`,
+  note: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+};
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replaceAll('&', '&amp;')
@@ -55,10 +66,26 @@ async function api(path, options = {}) {
   return data;
 }
 
+function currentRole() {
+  return state.user?.role || 'guest';
+}
+
 function roleDisplayName(role) {
   if (role === 'admin') return '学校管理员';
   if (role === 'club_leader') return '社团负责人';
   return '学生';
+}
+
+function allowedViewsForRole(role) {
+  if (role === 'admin') return ['admin', 'activities'];
+  if (role === 'club_leader') return ['activities', 'apply', 'venues', 'clubs'];
+  return ['activities', 'clubs', 'bookings'];
+}
+
+function defaultViewForRole(role) {
+  if (role === 'admin') return 'admin';
+  if (role === 'club_leader') return 'apply';
+  return 'activities';
 }
 
 function setAuth(token, user) {
@@ -72,18 +99,55 @@ function setAuth(token, user) {
   renderAuthArea();
 }
 
-function renderAuthArea() {
-  const actions = document.getElementById('nav-actions');
-  const adminBtn = document.getElementById('nav-admin');
+function syncRoleWorkspace() {
+  const role = currentRole();
+  const subtitleEl = document.getElementById('brand-role-subtitle');
+  const heroTitleEl = document.getElementById('hero-title');
+  const heroSubEl = document.getElementById('hero-sub');
+  const secTitleEl = document.getElementById('activities-section-title');
+  const secDescEl = document.getElementById('activities-section-desc');
   const smartToggles = document.getElementById('activity-smart-toggles');
 
+  document.querySelectorAll('#nav-links .nav-btn').forEach((btn) => {
+    const roles = (btn.dataset.roles || '').split(',');
+    btn.classList.toggle('hidden', !roles.includes(role));
+  });
+
+  if (role === 'club_leader') {
+    subtitleEl.textContent = '负责人端 · 活动发布与查看';
+    heroTitleEl.innerHTML = '社团活动总览，<br />随时查看名额与筹备进度';
+    heroSubEl.textContent = '在此只读查看已上架活动的报名余量与筹备清单；如需发起新活动，请切换至「发布活动」申报物资与资金。';
+    secTitleEl.textContent = '已上架活动 · 报名实时查看';
+    secDescEl.textContent = '社团负责人仅用于发布活动与查看开展情况，不可作为学生参与报名。';
+    if (smartToggles) smartToggles.classList.add('hidden');
+  } else if (role === 'admin') {
+    subtitleEl.textContent = '校方管理端 · 审批中心';
+    heroTitleEl.innerHTML = '全校社团活动总览，<br />公开透明可追溯';
+    heroSubEl.textContent = '所有活动均经学校管理员审核预算与物资后上架；请前往「审批工作台」处理待审活动与场地申请。';
+    secTitleEl.textContent = '全校已核准活动总览';
+    secDescEl.textContent = '学校管理员仅负责审批活动与场地申请，此处提供全校活动只读总览。';
+    if (smartToggles) smartToggles.classList.add('hidden');
+  } else {
+    subtitleEl.textContent = '学生端 · 活动参与平台';
+    heroTitleEl.innerHTML = '遇见热爱，<br />在活动大厅一键占座';
+    heroSubEl.textContent = '查看每场活动的需携带物品、预算明细与实时余量；系统自动校验个人日程冲突，防止同时段撞期。';
+    secTitleEl.textContent = '活动大厅 · 近期开放预约';
+    secDescEl.textContent = '学生仅可选择不冲突的活动参与预约；若与已约场次时段重叠，系统将自动拦截。';
+    if (smartToggles) smartToggles.classList.toggle('hidden', role !== 'student');
+  }
+}
+
+function renderAuthArea() {
+  const actions = document.getElementById('nav-actions');
   if (state.user) {
     const roleLabel = roleDisplayName(state.user.role);
+    const roleClass =
+      state.user.role === 'admin' ? 'role-admin' : state.user.role === 'club_leader' ? 'role-leader' : '';
     actions.innerHTML = `
       <div class="user-chip">
         <div class="user-chip-info">
           <strong>${escapeHtml(state.user.name)}</strong>
-          <span>${roleLabel} · ${escapeHtml(state.user.studentId)}</span>
+          <span class="${roleClass}">${roleLabel} · ${escapeHtml(state.user.studentId)}</span>
         </div>
         <button type="button" class="btn-logout" id="btn-logout">退出</button>
       </div>
@@ -91,55 +155,33 @@ function renderAuthArea() {
     document.getElementById('btn-logout').addEventListener('click', () => {
       setAuth('', null);
       state.bookings = [];
+      state.hideConflict = false;
+      state.onlyAvailable = false;
       showToast('已退出登录', 'success');
-      if (state.view === 'admin') switchView('activities');
+      switchView('activities');
       refreshAll();
     });
-    adminBtn.classList.toggle('hidden', state.user.role !== 'admin');
-    if (smartToggles) smartToggles.classList.remove('hidden');
   } else {
-    actions.innerHTML = `<button type="button" class="btn btn-primary" id="btn-open-auth">登录 / 注册</button>`;
+    actions.innerHTML = `<button type="button" class="btn btn-primary" id="btn-open-auth">登录 / 切换身份</button>`;
     document.getElementById('btn-open-auth').addEventListener('click', () => openAuthModal('login'));
-    adminBtn.classList.add('hidden');
-    if (smartToggles) smartToggles.classList.add('hidden');
   }
-  renderApplyRoleBanner();
+
+  syncRoleWorkspace();
+  const allowed = allowedViewsForRole(currentRole());
+  if (!allowed.includes(state.view)) {
+    switchView(defaultViewForRole(currentRole()));
+  } else {
+    updateActiveNavHighlight();
+  }
 }
 
-function renderApplyRoleBanner() {
-  const banner = document.getElementById('apply-role-banner');
-  if (!banner) return;
-  if (!state.user) {
-    banner.innerHTML = `
-      <div class="role-banner-text">
-        <strong>请先登录学生或社团负责人账号</strong>：登录后可提交活动申请（须写明携带物品与申请资金），经学校管理员审批通过后自动上架活动大厅。
-      </div>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-apply-login">立即登录</button>
-    `;
-    document.getElementById('btn-apply-login').addEventListener('click', () => openAuthModal('login'));
-    return;
-  }
-
-  const label = roleDisplayName(state.user.role);
-  const tip =
-    state.user.role === 'admin'
-      ? '您当前是学校管理员，可在「审批工作台」审核他人申请，也可在此作为示范提交活动方案。'
-      : state.user.role === 'club_leader'
-        ? '您当前是社团负责人，发布活动申请时请务必写清参与者需携带物品与社团资金预算，提交后由学校管理员审批上架。'
-        : '您当前是学生身份，可代表心仪社团发起活动提案并申请所需物资与经费，学校管理员审核通过后全校同学即可预约。';
-
-  banner.innerHTML = `
-    <div class="role-banner-text">
-      <strong>当前身份：${escapeHtml(state.user.name)}（${label}）</strong> — ${tip}
-    </div>
-    ${
-      state.user.role === 'admin'
-        ? `<button type="button" class="btn btn-outline btn-sm" id="btn-go-admin-from-apply">前往审批工作台</button>`
-        : ''
-    }
-  `;
-  const goBtn = document.getElementById('btn-go-admin-from-apply');
-  if (goBtn) goBtn.addEventListener('click', () => switchView('admin'));
+function updateActiveNavHighlight() {
+  const role = currentRole();
+  document.querySelectorAll('#nav-links .nav-btn').forEach((btn) => {
+    const roles = (btn.dataset.roles || '').split(',');
+    const isVisible = roles.includes(role);
+    btn.classList.toggle('active', isVisible && btn.dataset.view === state.view);
+  });
 }
 
 function openAuthModal(tab = 'login') {
@@ -157,20 +199,24 @@ function switchAuthTab(tab) {
   document.getElementById('tab-register').classList.toggle('active', !isLogin);
   document.getElementById('login-form').classList.toggle('hidden', !isLogin);
   document.getElementById('register-form').classList.toggle('hidden', isLogin);
-  document.getElementById('auth-modal-title').textContent = isLogin ? '欢迎回到社遇' : '创建学生账号';
+  document.getElementById('auth-modal-title').textContent = isLogin ? '选择身份登录' : '注册学生账号';
 }
 
 function switchView(view) {
-  state.view = view;
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === view);
-  });
+  const role = currentRole();
+  const allowed = allowedViewsForRole(role);
+  const targetView = allowed.includes(view) ? view : defaultViewForRole(role);
+
+  state.view = targetView;
+  updateActiveNavHighlight();
+
   document.querySelectorAll('.view').forEach((sec) => {
-    sec.classList.toggle('active', sec.id === `view-${view}`);
+    sec.classList.toggle('active', sec.id === `view-${targetView}`);
   });
-  if (view === 'bookings') loadBookings();
-  if (view === 'venues' || view === 'admin') loadVenueRequests();
-  if (view === 'apply' || view === 'admin') loadActivityApplications();
+
+  if (targetView === 'bookings') loadBookings();
+  if (targetView === 'venues' || targetView === 'admin') loadVenueRequests();
+  if (targetView === 'apply' || targetView === 'admin') loadActivityApplications();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -215,7 +261,7 @@ function populateClubSelects() {
   const options = state.clubs
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
     .join('');
-  ['venue-club-id', 'act-club-id', 'apply-club-id'].forEach((id) => {
+  ['venue-club-id', 'apply-club-id'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       const prev = el.value;
@@ -229,13 +275,24 @@ function populateClubSelects() {
 
 function renderClubs() {
   const grid = document.getElementById('clubs-grid');
+  const role = currentRole();
+
   if (state.clubs.length === 0) {
     grid.innerHTML = `<div class="empty-state"><h3>暂无匹配的社团</h3><p>换个分类看看吧。</p></div>`;
     return;
   }
+
   grid.innerHTML = state.clubs
     .map((club) => {
       const pct = Math.min(100, Math.round((club.memberCount / club.maxCapacity) * 100));
+      const actionFoot =
+        role === 'club_leader'
+          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
+              <button type="button" class="btn btn-outline btn-sm" data-filter-club="${escapeHtml(club.category)}">查看活动</button>
+              <button type="button" class="btn btn-primary btn-sm" data-apply-club="${club.id}" data-apply-cat="${escapeHtml(club.category)}">发布活动</button>
+            </div>`
+          : `<button type="button" class="btn btn-outline btn-sm btn-block" data-filter-club="${escapeHtml(club.category)}">查看该领域活动</button>`;
+
       return `
         <article class="card">
           <div class="card-media">
@@ -247,7 +304,7 @@ function renderClubs() {
             <h3 class="card-title">${escapeHtml(club.name)}</h3>
             <p class="card-desc">${escapeHtml(club.description)}</p>
             <div class="card-meta">
-              <div class="meta-line">📍 ${escapeHtml(club.location)}</div>
+              <div class="meta-line">${ICONS.pin}<span>${escapeHtml(club.location)}</span></div>
             </div>
             <div class="capacity-box">
               <div class="capacity-labels">
@@ -257,14 +314,7 @@ function renderClubs() {
               <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
             </div>
             <div class="card-foot">
-              <div class="club-card-actions">
-                <button type="button" class="btn btn-outline btn-sm" data-filter-club="${escapeHtml(club.category)}">
-                  看同类活动
-                </button>
-                <button type="button" class="btn btn-primary btn-sm" data-apply-club="${club.id}" data-apply-cat="${escapeHtml(club.category)}">
-                  申请办活动
-                </button>
-              </div>
+              ${actionFoot}
             </div>
           </div>
         </article>
@@ -311,21 +361,44 @@ async function loadActivities() {
 function renderScheduleStrip() {
   const strip = document.getElementById('schedule-strip');
   if (!strip) return;
-  if (!state.user) {
+  const role = currentRole();
+
+  if (role === 'guest') {
     strip.classList.add('hidden');
     return;
   }
-  const booked = state.activities.filter((a) => a.myBookingStatus === 'confirmed');
+
   strip.classList.remove('hidden');
+
+  if (role === 'club_leader') {
+    strip.innerHTML = `
+      <div class="schedule-strip-title">${ICONS.calendar}<span>社团负责人视图：可查看所有活动状态或发起新活动申报</span></div>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-strip-apply">前往发布活动</button>
+    `;
+    document.getElementById('btn-strip-apply').addEventListener('click', () => switchView('apply'));
+    return;
+  }
+
+  if (role === 'admin') {
+    strip.innerHTML = `
+      <div class="schedule-strip-title">${ICONS.calendar}<span>学校管理员视图：当前仅展示已通过审核的活动总览</span></div>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-strip-admin">返回审批工作台</button>
+    `;
+    document.getElementById('btn-strip-admin').addEventListener('click', () => switchView('admin'));
+    return;
+  }
+
+  // Student personal schedule strip
+  const booked = state.activities.filter((a) => a.myBookingStatus === 'confirmed');
   if (booked.length === 0) {
     strip.innerHTML = `
-      <div class="schedule-strip-title">🗓️ 我的已约日程（0 场）</div>
-      <div class="schedule-chips"><span style="font-size:13px;color:var(--ink-muted)">当前暂无冲突时段，可自由选择活动大厅中的场次。</span></div>
-      <button type="button" class="btn btn-outline btn-sm" id="btn-strip-apply">我要申请新活动</button>
+      <div class="schedule-strip-title">${ICONS.calendar}<span>我的已约日程（0 场）</span></div>
+      <div class="schedule-chips"><span style="font-size:13px;color:var(--ink-muted)">暂无已约场次，可在下方大厅自由选择活动参加。</span></div>
+      <button type="button" class="btn btn-outline btn-sm" id="btn-strip-bookings">我的预约</button>
     `;
   } else {
     strip.innerHTML = `
-      <div class="schedule-strip-title">🗓️ 我的已约日程（${booked.length} 场 · 自动避开冲突时段）</div>
+      <div class="schedule-strip-title">${ICONS.calendar}<span>我的已约日程（${booked.length} 场 · 自动检测时段冲突）</span></div>
       <div class="schedule-chips">
         ${booked
           .map(
@@ -337,19 +410,20 @@ function renderScheduleStrip() {
       <button type="button" class="btn btn-outline btn-sm" id="btn-strip-bookings">管理日程</button>
     `;
   }
-  const goApply = document.getElementById('btn-strip-apply');
-  if (goApply) goApply.addEventListener('click', () => switchView('apply'));
   const goBookings = document.getElementById('btn-strip-bookings');
   if (goBookings) goBookings.addEventListener('click', () => switchView('bookings'));
 }
 
 function renderActivities() {
   const grid = document.getElementById('activities-grid');
+  const role = currentRole();
+  const canAttend = role === 'guest' || role === 'student';
+
   let items = [...state.activities];
-  if (state.hideConflict) {
+  if (role === 'student' && state.hideConflict) {
     items = items.filter((a) => !a.conflictBooking);
   }
-  if (state.onlyAvailable) {
+  if (role === 'student' && state.onlyAvailable) {
     items = items.filter((a) => a.remaining > 0 || a.myBookingStatus === 'confirmed');
   }
 
@@ -357,11 +431,8 @@ function renderActivities() {
     grid.innerHTML = `
       <div class="empty-state">
         <h3>没有找到符合条件的活动</h3>
-        <p>试试清空搜索关键词、取消冲突过滤，或去「申请活动」发起一场新活动。</p>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-          <button type="button" class="btn btn-outline btn-sm" id="btn-reset-search">重置筛选</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-empty-apply">申请新活动</button>
-        </div>
+        <p>试试清空搜索关键词或重置分类筛选条件。</p>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-reset-search">重置筛选</button>
       </div>
     `;
     document.getElementById('btn-reset-search').addEventListener('click', () => {
@@ -375,7 +446,6 @@ function renderActivities() {
       syncFilterPills('#activity-filters', '全部');
       loadActivities();
     });
-    document.getElementById('btn-empty-apply').addEventListener('click', () => switchView('apply'));
     return;
   }
 
@@ -385,18 +455,20 @@ function renderActivities() {
       const isFull = act.remaining <= 0;
       const isLow = !isFull && act.remaining <= 5;
       const barClass = isFull ? 'full' : isLow ? 'low' : '';
-      const isBooked = act.myBookingStatus === 'confirmed';
-      const hasConflict = Boolean(act.conflictBooking) && !isBooked;
+      const isBooked = role === 'student' && act.myBookingStatus === 'confirmed';
+      const hasConflict = role === 'student' && Boolean(act.conflictBooking) && !isBooked;
 
-      let actionBtn = '';
-      if (isBooked) {
-        actionBtn = `<button type="button" class="btn btn-danger-soft btn-sm" data-cancel-id="${act.myBookingId}">已预约 · 取消</button>`;
+      let rightAction = '';
+      if (!canAttend) {
+        rightAction = `<span class="badge-subtle">${isFull ? '已报满' : `余 ${act.remaining} 席`}</span>`;
+      } else if (isBooked) {
+        rightAction = `<button type="button" class="btn btn-danger-soft btn-sm" data-cancel-id="${act.myBookingId}">已预约 · 取消</button>`;
       } else if (hasConflict) {
-        actionBtn = `<button type="button" class="btn btn-outline btn-sm" data-conflict-id="${act.id}">时段冲突</button>`;
+        rightAction = `<button type="button" class="btn btn-outline btn-sm" data-conflict-id="${act.id}">时段冲突</button>`;
       } else if (isFull) {
-        actionBtn = `<button type="button" class="btn btn-outline btn-sm" disabled>名额已满</button>`;
+        rightAction = `<button type="button" class="btn btn-outline btn-sm" disabled>名额已满</button>`;
       } else {
-        actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-book-id="${act.id}">立即预约</button>`;
+        rightAction = `<button type="button" class="btn btn-primary btn-sm" data-book-id="${act.id}">立即预约</button>`;
       }
 
       return `
@@ -406,20 +478,20 @@ function renderActivities() {
             <span class="card-tag">${escapeHtml(act.category)}</span>
           </div>
           <div class="card-body">
-            <div class="card-eyebrow">${escapeHtml(act.clubName)} · 负责人 ${escapeHtml(act.organizerName || act.clubPresident)}</div>
+            <div class="card-eyebrow">${escapeHtml(act.clubName)} · ${escapeHtml(act.organizerName || act.clubPresident)}</div>
             <h3 class="card-title">${escapeHtml(act.title)}</h3>
             <p class="card-desc">${escapeHtml(act.description)}</p>
             <div class="card-meta">
-              <div class="meta-line">🕒 ${escapeHtml(act.startTime)} - ${escapeHtml(act.endTime.slice(-5))}</div>
-              <div class="meta-line">📍 ${escapeHtml(act.location)}</div>
+              <div class="meta-line">${ICONS.clock}<span>${escapeHtml(act.startTime)} – ${escapeHtml(act.endTime.slice(-5))}</span></div>
+              <div class="meta-line">${ICONS.pin}<span>${escapeHtml(act.location)}</span></div>
             </div>
             <div class="card-facts">
-              <div class="fact-line"><strong>🎒 携带：</strong><span>${escapeHtml(act.requiredItems || '按现场通知准备，无特殊物品要求')}</span></div>
-              <div class="fact-line"><strong>💰 预算：</strong><span>${act.budgetAmount > 0 ? `校方核准 ¥${act.budgetAmount}（${escapeHtml(act.budgetDetail || '社团物资补给')}）` : '无需额外经费（¥0）'}</span></div>
+              <div class="fact-line">${ICONS.bag}<span><strong>携带：</strong>${escapeHtml(act.requiredItems || '按现场安排即可')}</span></div>
+              <div class="fact-line">${ICONS.wallet}<span><strong>经费：</strong>${act.budgetAmount > 0 ? `¥${act.budgetAmount}（${escapeHtml(act.budgetDetail || '活动补给')}）` : '无需额外经费'}</span></div>
             </div>
             ${
               hasConflict
-                ? `<div class="conflict-banner">⚠ 与你已预约的「${escapeHtml(act.conflictBooking.activityTitle)}」（${escapeHtml(act.conflictBooking.startTime.slice(5))}–${escapeHtml(act.conflictBooking.endTime.slice(-5))}）时间冲突</div>`
+                ? `<div class="conflict-banner">${ICONS.alert}<span>与已预约「${escapeHtml(act.conflictBooking.activityTitle)}」（${escapeHtml(act.conflictBooking.startTime.slice(5))}–${escapeHtml(act.conflictBooking.endTime.slice(-5))}）冲突</span></div>`
                 : ''
             }
             <div class="capacity-box">
@@ -434,7 +506,7 @@ function renderActivities() {
             <div class="card-foot">
               <button type="button" class="btn btn-outline btn-sm" data-detail-id="${act.id}">查看详情</button>
               <div class="card-actions">
-                ${actionBtn}
+                ${rightAction}
               </div>
             </div>
           </div>
@@ -459,7 +531,7 @@ function renderActivities() {
       const act = state.activities.find((a) => a.id === Number(btn.dataset.conflictId));
       if (act?.conflictBooking) {
         showToast(
-          `时间冲突：与已约活动「${act.conflictBooking.activityTitle}」时段重叠，请先取消冲突场次后再预约`,
+          `时间冲突：与已约活动「${act.conflictBooking.activityTitle}」时段重叠，请先取消冲突场次`,
           'error',
         );
       }
@@ -473,8 +545,12 @@ function renderActivities() {
 
 function openBookingModalById(activityId) {
   if (!state.user) {
-    showToast('请先登录学生账号后再预约', 'error');
+    showToast('请先登录学生账号后再预约活动', 'error');
     openAuthModal('login');
+    return;
+  }
+  if (state.user.role !== 'student') {
+    showToast('仅学生账号可预约参加活动', 'error');
     return;
   }
   const act = state.activities.find((a) => a.id === activityId);
@@ -490,7 +566,7 @@ function openBookingModalById(activityId) {
   document.getElementById('booking-modal-subtitle').textContent = `${act.title} · ${act.startTime} - ${act.endTime.slice(-5)} · ${act.location}`;
   const itemsEl = document.getElementById('booking-modal-items');
   if (act.requiredItems) {
-    itemsEl.innerHTML = `<strong>🎒 行前携带提醒：</strong>${escapeHtml(act.requiredItems)}`;
+    itemsEl.innerHTML = `<strong>行前携带提醒：</strong>${escapeHtml(act.requiredItems)}`;
     itemsEl.classList.remove('hidden');
   } else {
     itemsEl.classList.add('hidden');
@@ -500,50 +576,57 @@ function openBookingModalById(activityId) {
 }
 
 function openDetailModal(act) {
-  const isBooked = act.myBookingStatus === 'confirmed';
+  const role = currentRole();
+  const canAttend = role === 'guest' || role === 'student';
+  const isBooked = role === 'student' && act.myBookingStatus === 'confirmed';
   const isFull = act.remaining <= 0;
-  const hasConflict = Boolean(act.conflictBooking) && !isBooked;
+  const hasConflict = role === 'student' && Boolean(act.conflictBooking) && !isBooked;
   const body = document.getElementById('detail-modal-body');
+
+  let actionHtml = '';
+  if (!canAttend) {
+    actionHtml = `<span class="badge-subtle">${role === 'admin' ? '审批角色只读视图' : '负责人只读视图'} · 已报 ${act.bookedCount}/${act.capacity} 人</span>`;
+  } else if (isBooked) {
+    actionHtml = `<button type="button" class="btn btn-danger-soft" id="detail-cancel-btn">取消预约</button>`;
+  } else if (hasConflict) {
+    actionHtml = `<button type="button" class="btn btn-outline" disabled>时段冲突不可预约</button>`;
+  } else if (isFull) {
+    actionHtml = `<button type="button" class="btn btn-outline" disabled>名额已满</button>`;
+  } else {
+    actionHtml = `<button type="button" class="btn btn-primary" id="detail-book-btn">立即预约占座</button>`;
+  }
 
   body.innerHTML = `
     <img src="${escapeHtml(act.coverImage)}" alt="${escapeHtml(act.title)}" class="detail-hero" />
     <div class="card-eyebrow">${escapeHtml(act.clubName)} · ${escapeHtml(act.category)}</div>
-    <h2 id="detail-modal-title" class="modal-title" style="margin-bottom:8px">${escapeHtml(act.title)}</h2>
-    <p style="margin:0 0 12px;color:var(--ink-muted);font-size:14px">${escapeHtml(act.description)}</p>
+    <h2 id="detail-modal-title" class="modal-title" style="margin-bottom:6px">${escapeHtml(act.title)}</h2>
+    <p style="margin:0 0 12px;color:var(--ink-muted);font-size:13.5px">${escapeHtml(act.description)}</p>
 
     <div class="detail-meta-grid">
-      <div class="detail-box"><small>活动时间</small><strong>${escapeHtml(act.startTime)} - ${escapeHtml(act.endTime.slice(-5))}</strong></div>
+      <div class="detail-box"><small>活动时间</small><strong>${escapeHtml(act.startTime)} – ${escapeHtml(act.endTime.slice(-5))}</strong></div>
       <div class="detail-box"><small>活动地点</small><strong>${escapeHtml(act.location)}</strong></div>
       <div class="detail-box"><small>负责人</small><strong>${escapeHtml(act.organizerName || act.clubPresident)}</strong></div>
       <div class="detail-box"><small>剩余席位</small><strong>${act.remaining} / ${act.capacity} 席</strong></div>
     </div>
 
     <div class="detail-section">
-      <strong>🎒 需携带物品与物资准备</strong>
+      <strong>需携带物品与物资准备</strong>
       <div>${escapeHtml(act.requiredItems || '按现场安排参与即可，无额外自带物品要求。')}</div>
     </div>
 
     <div class="detail-section">
-      <strong>💰 申请与核准经费预算</strong>
+      <strong>核准经费预算</strong>
       <div>${act.budgetAmount > 0 ? `¥${act.budgetAmount} 元 — ${escapeHtml(act.budgetDetail || '用于活动物资与现场保障')}` : '本场活动无需额外经费支持（¥0）'}</div>
     </div>
 
     ${
       hasConflict
-        ? `<div class="conflict-banner">⚠ 日程冲突提醒：该活动与您已预约的「${escapeHtml(act.conflictBooking.activityTitle)}」（${escapeHtml(act.conflictBooking.startTime)} - ${escapeHtml(act.conflictBooking.endTime.slice(-5))}）时间重叠，不可同时预约。</div>`
+        ? `<div class="conflict-banner">${ICONS.alert}<span>日程冲突提醒：该活动与您已预约的「${escapeHtml(act.conflictBooking.activityTitle)}」（${escapeHtml(act.conflictBooking.startTime)} – ${escapeHtml(act.conflictBooking.endTime.slice(-5))}）时间重叠，不可同时预约。</span></div>`
         : ''
     }
 
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
-      ${
-        isBooked
-          ? `<button type="button" class="btn btn-danger-soft" id="detail-cancel-btn">取消预约</button>`
-          : hasConflict
-            ? `<button type="button" class="btn btn-outline" disabled>时段冲突不可预约</button>`
-            : isFull
-              ? `<button type="button" class="btn btn-outline" disabled>名额已满</button>`
-              : `<button type="button" class="btn btn-primary" id="detail-book-btn">立即预约占座</button>`
-      }
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+      ${actionHtml}
     </div>
   `;
 
@@ -590,12 +673,12 @@ async function handleRebook(activityId) {
 
 async function loadBookings() {
   const container = document.getElementById('bookings-container');
-  if (!state.user) {
+  if (currentRole() !== 'student') {
     container.innerHTML = `
       <div class="empty-state">
-        <h3>登录后查看你的预约与个人日程</h3>
-        <p>系统会自动按时间整理已预约场次，显示需携带物品提醒，并阻止时段冲突的重复报名。</p>
-        <button type="button" class="btn btn-primary" id="btn-booking-login">立即登录</button>
+        <h3>请登录学生账号查看个人预约</h3>
+        <p>学生可在此查看已参加活动的时段、行前携带物品清单，或随时取消释放名额。</p>
+        <button type="button" class="btn btn-primary" id="btn-booking-login">学生账号登录</button>
       </div>
     `;
     document.getElementById('btn-booking-login').addEventListener('click', () => openAuthModal('login'));
@@ -608,15 +691,11 @@ async function loadBookings() {
     container.innerHTML = `
       <div class="empty-state">
         <h3>暂时还没有预约记录</h3>
-        <p>去活动大厅挑一场感兴趣的社团活动，或者自己发起活动申请吧。</p>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-          <button type="button" class="btn btn-primary" id="btn-go-activities">浏览活动大厅</button>
-          <button type="button" class="btn btn-outline" id="btn-go-apply">申请举办活动</button>
-        </div>
+        <p>去活动大厅挑选感兴趣的校园社团活动参加吧。</p>
+        <button type="button" class="btn btn-primary" id="btn-go-activities">浏览活动大厅</button>
       </div>
     `;
     document.getElementById('btn-go-activities').addEventListener('click', () => switchView('activities'));
-    document.getElementById('btn-go-apply').addEventListener('click', () => switchView('apply'));
     return;
   }
 
@@ -632,13 +711,13 @@ async function loadBookings() {
                 <div class="card-eyebrow">${escapeHtml(b.clubName)} · 负责人 ${escapeHtml(b.organizerName || '社团负责人')}</div>
                 <h3>${escapeHtml(b.activityTitle)}</h3>
                 <div class="venue-meta">
-                  <span>🕒 ${escapeHtml(b.activityStartTime)} - ${escapeHtml(b.activityEndTime.slice(-5))}</span>
-                  <span>📍 ${escapeHtml(b.activityLocation)}</span>
-                  ${b.note ? `<span>📝 备注：${escapeHtml(b.note)}</span>` : ''}
+                  <span>${ICONS.clock} ${escapeHtml(b.activityStartTime)} – ${escapeHtml(b.activityEndTime.slice(-5))}</span>
+                  <span>${ICONS.pin} ${escapeHtml(b.activityLocation)}</span>
+                  ${b.note ? `<span>${ICONS.note} 备注：${escapeHtml(b.note)}</span>` : ''}
                 </div>
                 ${
                   b.requiredItems
-                    ? `<div class="panel-note" style="margin:6px 0 0;color:var(--accent-bright)">🎒 行前携带：${escapeHtml(b.requiredItems)}</div>`
+                    ? `<div class="fact-line" style="margin-top:8px;color:var(--primary)">${ICONS.bag}<span><strong>行前携带：</strong>${escapeHtml(b.requiredItems)}</span></div>`
                     : ''
                 }
               </div>
@@ -692,10 +771,10 @@ function renderApplicationsList() {
       ? state.applications
       : state.applications.filter((a) => a.status === state.appStatusFilter);
 
-  document.getElementById('apply-count-badge').textContent = `${filtered.length} 条申请`;
+  document.getElementById('apply-count-badge').textContent = `${filtered.length} 条记录`;
 
   if (filtered.length === 0) {
-    el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无该状态的活动申请</h3><p>可以在左侧提交新的活动申请。</p></div>`;
+    el.innerHTML = `<div class="empty-state" style="padding:28px"><h3>暂无该状态的活动申请</h3><p>可以在左侧表单提交新的社团活动方案。</p></div>`;
     return;
   }
 
@@ -716,14 +795,14 @@ function renderApplicationsList() {
           </div>
           <p style="margin:2px 0;font-size:13px;color:var(--ink-muted)">${escapeHtml(app.description)}</p>
           <div class="venue-meta">
-            <span>🕒 ${escapeHtml(app.startTime)} - ${escapeHtml(app.endTime.slice(-5))}</span>
-            <span>📍 ${escapeHtml(app.location)}</span>
-            <span>👥 上限 ${app.capacity} 人</span>
-            <span class="budget-tag">💰 申请资金 ¥${app.budgetAmount}</span>
+            <span>${ICONS.clock} ${escapeHtml(app.startTime)} – ${escapeHtml(app.endTime.slice(-5))}</span>
+            <span>${ICONS.pin} ${escapeHtml(app.location)}</span>
+            <span>${ICONS.users} 上限 ${app.capacity} 人</span>
+            <span class="budget-tag">${ICONS.wallet} ¥${app.budgetAmount}</span>
           </div>
           <div class="card-facts" style="margin:4px 0 0">
-            <div class="fact-line"><strong>🎒 携带物品：</strong><span>${escapeHtml(app.requiredItems)}</span></div>
-            <div class="fact-line"><strong>📑 资金明细：</strong><span>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '详见活动预算说明' : '无需经费'))}</span></div>
+            <div class="fact-line">${ICONS.bag}<span><strong>携带物品：</strong>${escapeHtml(app.requiredItems)}</span></div>
+            <div class="fact-line">${ICONS.wallet}<span><strong>资金明细：</strong>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '详见预算说明' : '无需经费'))}</span></div>
           </div>
           ${
             app.reviewNote
@@ -756,27 +835,27 @@ function renderAdminApplicationsList() {
             <strong>${escapeHtml(app.title)}</strong>
             <div class="card-eyebrow" style="margin-bottom:0">
               ${escapeHtml(app.clubName)} · ${escapeHtml(app.category)}
-              <span class="role-tag ${roleCls}">申请人：${escapeHtml(app.applicantName)}（${roleDisplayName(app.applicantRole)}）</span>
+              <span class="role-tag ${roleCls}">申报人：${escapeHtml(app.applicantName)}（${roleDisplayName(app.applicantRole)}）</span>
             </div>
           </div>
           <span class="status-badge status-${app.status}">${appStatusLabel(app.status)}</span>
         </div>
         <p style="margin:2px 0;font-size:13px;color:var(--ink-muted)">${escapeHtml(app.description)}</p>
         <div class="venue-meta">
-          <span>🕒 ${escapeHtml(app.startTime)} - ${escapeHtml(app.endTime.slice(-5))}</span>
-          <span>📍 ${escapeHtml(app.location)}</span>
-          <span>👥 上限 ${app.capacity} 人</span>
-          <span class="budget-tag">💰 申请资金 ¥${app.budgetAmount}</span>
+          <span>${ICONS.clock} ${escapeHtml(app.startTime)} – ${escapeHtml(app.endTime.slice(-5))}</span>
+          <span>${ICONS.pin} ${escapeHtml(app.location)}</span>
+          <span>${ICONS.users} 上限 ${app.capacity} 人</span>
+          <span class="budget-tag">${ICONS.wallet} 申请资金 ¥${app.budgetAmount}</span>
         </div>
         <div class="card-facts" style="margin:4px 0 0">
-          <div class="fact-line"><strong>🎒 需携带物品：</strong><span>${escapeHtml(app.requiredItems)}</span></div>
-          <div class="fact-line"><strong>📑 经费用途：</strong><span>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '未另附明细' : '无需经费'))}</span></div>
+          <div class="fact-line">${ICONS.bag}<span><strong>需携带物品：</strong>${escapeHtml(app.requiredItems)}</span></div>
+          <div class="fact-line">${ICONS.wallet}<span><strong>经费用途：</strong>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '未另附明细' : '无需经费'))}</span></div>
         </div>
         ${
           isPending
             ? `<div class="review-box">
                 <input type="text" class="review-note-input" id="app-review-note-${app.id}" placeholder="填写校方审批意见（选填，例如：经费与安全措施核准，准予上架）" />
-                <div class="review-actions" style="margin-top:0">
+                <div class="review-actions">
                   <button type="button" class="btn btn-primary btn-sm" data-app-review="${app.id}" data-decision="approved">批准并上架活动大厅</button>
                   <button type="button" class="btn btn-danger-soft btn-sm" data-app-review="${app.id}" data-decision="rejected">驳回申请</button>
                 </div>
@@ -795,7 +874,7 @@ function renderAdminApplicationsList() {
   }
 
   if (history.length > 0) {
-    html += `<h4 style="margin:14px 0 4px;font-size:14px;color:var(--ink-muted)">近期已处理记录（${history.length} 条）</h4>`;
+    html += `<h4 style="margin:14px 0 4px;font-size:13.5px;color:var(--ink-muted)">近期已处理记录（${history.length} 条）</h4>`;
     html += history.slice(0, 6).map((a) => renderItem(a, false)).join('');
   }
 
@@ -808,14 +887,14 @@ function renderAdminApplicationsList() {
       const noteInput = document.getElementById(`app-review-note-${appId}`);
       const reviewNote =
         noteInput?.value.trim() ||
-        (decision === 'approved' ? '校团委审批通过，预算与物资核准上架' : '活动时间或资金预算需调整后再报');
+        (decision === 'approved' ? '校团委审批通过，预算与物资核准上架' : '活动方案或资金预算需调整后再报');
 
       try {
         await api(`/api/activity-applications/${appId}/review`, {
           method: 'POST',
           body: JSON.stringify({ decision, reviewNote }),
         });
-        showToast(decision === 'approved' ? '已批准！该活动已同步上架活动大厅' : '已驳回该活动申请', 'success');
+        showToast(decision === 'approved' ? '已批准！活动已同步上架学生端大厅' : '已驳回该活动申请', 'success');
         await Promise.all([loadActivityApplications(), loadActivities(), loadStats()]);
       } catch (err) {
         showToast(err.message, 'error');
@@ -868,9 +947,9 @@ function renderVenueList(targetId, onlyAdminPending) {
           <span class="status-badge status-${r.status}">${statusLabel(r.status)}</span>
         </div>
         <div class="venue-meta">
-          <span>📅 ${escapeHtml(r.bookingDate)}</span>
-          <span>🕒 ${escapeHtml(r.startTime)} - ${escapeHtml(r.endTime)}</span>
-          <span>👥 预计 ${r.expectedCount} 人</span>
+          <span>${ICONS.calendar} ${escapeHtml(r.bookingDate)}</span>
+          <span>${ICONS.clock} ${escapeHtml(r.startTime)} – ${escapeHtml(r.endTime)}</span>
+          <span>${ICONS.users} 预计 ${r.expectedCount} 人</span>
           <span>申请人：${escapeHtml(r.applicantName)}</span>
         </div>
         ${r.reviewNote ? `<div class="panel-note" style="margin:4px 0 0">审批备注：${escapeHtml(r.reviewNote)}${r.reviewerName ? `（${escapeHtml(r.reviewerName)}）` : ''}</div>` : ''}
@@ -878,7 +957,7 @@ function renderVenueList(targetId, onlyAdminPending) {
           isAdmin && r.status === 'pending' && onlyAdminPending
             ? `<div class="review-box">
                 <input type="text" class="review-note-input" id="venue-review-note-${r.id}" placeholder="填写场地审批备注（选填）" />
-                <div class="review-actions" style="margin-top:0">
+                <div class="review-actions">
                   <button type="button" class="btn btn-primary btn-sm" data-review-id="${r.id}" data-decision="approved">通过</button>
                   <button type="button" class="btn btn-danger-soft btn-sm" data-review-id="${r.id}" data-decision="rejected">驳回</button>
                 </div>
@@ -919,23 +998,24 @@ function syncFilterPills(selector, activeCategory) {
 }
 
 async function refreshAll() {
-  await Promise.all([
-    loadStats(),
-    loadClubs(),
-    loadActivities(),
-    loadActivityApplications(),
-    loadVenueRequests(),
-  ]);
-  if (state.view === 'bookings') await loadBookings();
+  const role = currentRole();
+  const tasks = [loadStats(), loadClubs(), loadActivities()];
+  if (role === 'club_leader' || role === 'admin') {
+    tasks.push(loadActivityApplications(), loadVenueRequests());
+  }
+  if (role === 'student' && state.view === 'bookings') {
+    tasks.push(loadBookings());
+  }
+  await Promise.all(tasks);
 }
 
 function bindEvents() {
   document.getElementById('brand-home').addEventListener('click', (e) => {
     e.preventDefault();
-    switchView('activities');
+    switchView(defaultViewForRole(currentRole()));
   });
 
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
+  document.querySelectorAll('#nav-links .nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
 
@@ -1017,7 +1097,8 @@ function bindEvents() {
       });
       setAuth(res.token, res.user);
       closeAuthModal();
-      showToast(`欢迎回来，${res.user.name}！`, 'success');
+      showToast(`欢迎回来，${res.user.name}（${roleDisplayName(res.user.role)}）`, 'success');
+      switchView(defaultViewForRole(res.user.role));
       await refreshAll();
     } catch (err) {
       showToast(err.message, 'error');
@@ -1039,6 +1120,7 @@ function bindEvents() {
       setAuth(res.token, res.user);
       closeAuthModal();
       showToast(`注册成功，欢迎你 ${res.user.name}！`, 'success');
+      switchView('activities');
       await refreshAll();
     } catch (err) {
       showToast(err.message, 'error');
@@ -1080,9 +1162,8 @@ function bindEvents() {
 
   document.getElementById('apply-activity-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.user) {
-      showToast('请先登录学生或社团负责人账号后再提交活动申请', 'error');
-      openAuthModal('login');
+    if (currentRole() !== 'club_leader') {
+      showToast('仅社团负责人可提交活动申请', 'error');
       return;
     }
     const dateVal = document.getElementById('apply-date').value;
@@ -1113,7 +1194,7 @@ function bindEvents() {
       document.getElementById('apply-items').value = '';
       document.getElementById('apply-budget-detail').value = '';
       document.getElementById('apply-desc').value = '';
-      showToast('活动申请已提交！等待学校管理员审批后自动上架活动大厅', 'success');
+      showToast('活动方案已提交！等待学校管理员审批上架', 'success');
       await Promise.all([loadActivityApplications(), loadStats()]);
     } catch (err) {
       showToast(err.message, 'error');
@@ -1141,39 +1222,8 @@ function bindEvents() {
         }),
       });
       document.getElementById('venue-purpose').value = '';
-      showToast('场地申请已提交，等待管理员审批', 'success');
+      showToast('场地借用申请已提交，等待学校管理员审批', 'success');
       await Promise.all([loadVenueRequests(), loadStats()]);
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  });
-
-  document.getElementById('activity-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      await api('/api/activities', {
-        method: 'POST',
-        body: JSON.stringify({
-          clubId: Number(document.getElementById('act-club-id').value),
-          title: document.getElementById('act-title').value,
-          category: document.getElementById('act-category').value,
-          capacity: Number(document.getElementById('act-capacity').value),
-          location: document.getElementById('act-location').value,
-          startTime: document.getElementById('act-start').value,
-          endTime: document.getElementById('act-end').value,
-          coverImage: document.getElementById('act-cover').value,
-          requiredItems: document.getElementById('act-items').value,
-          budgetAmount: Number(document.getElementById('act-budget').value || 0),
-          budgetDetail: document.getElementById('act-budget-detail').value,
-          description: document.getElementById('act-desc').value,
-        }),
-      });
-      document.getElementById('act-title').value = '';
-      document.getElementById('act-items').value = '';
-      document.getElementById('act-budget-detail').value = '';
-      document.getElementById('act-desc').value = '';
-      showToast('新活动已直发到活动大厅！', 'success');
-      await Promise.all([loadActivities(), loadStats()]);
     } catch (err) {
       showToast(err.message, 'error');
     }

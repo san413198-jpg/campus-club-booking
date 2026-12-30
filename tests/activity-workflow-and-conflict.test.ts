@@ -11,7 +11,7 @@ async function login(app: Awaited<ReturnType<typeof createApp>>, studentId: stri
   return res.json() as { token: string; user: { id: number; role: string } };
 }
 
-describe('活动申请审批、物资经费与个人日程防冲突', () => {
+describe('三方严格分权、活动申请审批与个人日程防冲突', () => {
   let app: Awaited<ReturnType<typeof createApp>>;
 
   beforeEach(async () => {
@@ -47,7 +47,7 @@ describe('活动申请审批、物资经费与个人日程防冲突', () => {
     expect(actA.statusCode).toBe(201);
     const idA = (actA.json() as { id: number }).id;
 
-    // 时段与 A 重叠（15:00-17:00）
+    // 时段与 A 重叠（15:00-16:00）
     const actB = await app.inject({
       method: 'POST',
       url: '/api/activities',
@@ -141,12 +141,71 @@ describe('活动申请审批、物资经费与个人日程防冲突', () => {
     expect(bookBAfterCancel.statusCode).toBe(201);
   });
 
-  it('社团负责人与学生提交含物品/资金的活动申请，学校管理员审批后自动上架活动大厅', async () => {
+  it('严格三方分权：学生仅能参加活动、社团负责人仅能发布与查看活动、学校管理员仅能审批活动', async () => {
     const leader = await login(app, 'leader01', '123456');
     const student = await login(app, '20260001', '123456');
     const admin = await login(app, 'admin01', 'admin123');
 
-    // 缺少携带物品或经费明细时应校验失败（400）
+    // 学生不能提交活动发布申请 -> 403
+    const studentApplyDenied = await app.inject({
+      method: 'POST',
+      url: '/api/activity-applications',
+      headers: { authorization: `Bearer ${student.token}` },
+      payload: {
+        clubId: 2,
+        title: '学生越权发起活动',
+        description: '测试权限拦截',
+        category: '学术科技',
+        location: '工坊 B308',
+        startTime: '2027-02-22 19:00',
+        endTime: '2027-02-22 21:00',
+        capacity: 30,
+        requiredItems: '自备电脑',
+        budgetAmount: 100,
+        budgetDetail: '茶歇补给',
+      },
+    });
+    expect(studentApplyDenied.statusCode).toBe(403);
+
+    // 管理员不能提交活动申请 -> 403
+    const adminApplyDenied = await app.inject({
+      method: 'POST',
+      url: '/api/activity-applications',
+      headers: { authorization: `Bearer ${admin.token}` },
+      payload: {
+        clubId: 1,
+        title: '管理员越权走申请流程',
+        description: '测试权限拦截',
+        category: '文艺体育',
+        location: '活动中心 204',
+        startTime: '2027-02-23 19:00',
+        endTime: '2027-02-23 21:00',
+        capacity: 30,
+        requiredItems: '无需额外自备物品',
+        budgetAmount: 0,
+        budgetDetail: '',
+      },
+    });
+    expect(adminApplyDenied.statusCode).toBe(403);
+
+    // 社团负责人与管理员不能作为学生报名参加活动 -> 403
+    const leaderBookDenied = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: { activityId: 2 },
+    });
+    expect(leaderBookDenied.statusCode).toBe(403);
+
+    const adminBookDenied = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${admin.token}` },
+      payload: { activityId: 2 },
+    });
+    expect(adminBookDenied.statusCode).toBe(403);
+
+    // 社团负责人提交缺少经费明细的申请 -> 400
     const invalidRes = await app.inject({
       method: 'POST',
       url: '/api/activity-applications',
@@ -167,7 +226,7 @@ describe('活动申请审批、物资经费与个人日程防冲突', () => {
     });
     expect(invalidRes.statusCode).toBe(400);
 
-    // 社团负责人提交完整申请
+    // 社团负责人提交完整活动申请（携带物品 + 申请资金）
     const leaderApply = await app.inject({
       method: 'POST',
       url: '/api/activity-applications',
@@ -195,16 +254,24 @@ describe('活动申请审批、物资经费与个人日程防冲突', () => {
     }>;
     expect(beforeActs.some((a) => a.title === '春季民谣作词沙龙')).toBe(false);
 
-    // 非管理员（学生/负责人）越权审批返回 403
-    const forbiddenReview = await app.inject({
+    // 社团负责人与学生均不能审批 -> 403
+    const leaderReviewDenied = await app.inject({
       method: 'POST',
       url: `/api/activity-applications/${appId}/review`,
       headers: { authorization: `Bearer ${leader.token}` },
       payload: { decision: 'approved', reviewNote: '尝试自批' },
     });
-    expect(forbiddenReview.statusCode).toBe(403);
+    expect(leaderReviewDenied.statusCode).toBe(403);
 
-    // 学校管理员批准并自动上架
+    const studentReviewDenied = await app.inject({
+      method: 'POST',
+      url: `/api/activity-applications/${appId}/review`,
+      headers: { authorization: `Bearer ${student.token}` },
+      payload: { decision: 'approved', reviewNote: '学生尝试审批' },
+    });
+    expect(studentReviewDenied.statusCode).toBe(403);
+
+    // 学校管理员批准并自动上架活动大厅
     const approveRes = await app.inject({
       method: 'POST',
       url: `/api/activity-applications/${appId}/review`,
@@ -220,7 +287,7 @@ describe('活动申请审批、物资经费与个人日程防冲突', () => {
     expect(approvedBody.activity.requiredItems).toContain('自备笔记本');
     expect(approvedBody.activity.budgetAmount).toBe(260);
 
-    // 活动大厅已可见，学生可直接预约
+    // 学生可在活动大厅看到并预约刚上架的活动
     const afterActs = (await app.inject({ method: 'GET', url: '/api/activities' })).json() as Array<{
       id: number;
       title: string;
@@ -228,40 +295,47 @@ describe('活动申请审批、物资经费与个人日程防冲突', () => {
     }>;
     const found = afterActs.find((a) => a.title === '春季民谣作词沙龙');
     expect(found).toBeDefined();
-    expect(found?.budgetAmount).toBe(260);
 
-    // 学生提交一条申请被学校管理员驳回，不上架大厅
-    const stuApply = await app.inject({
+    const studentBookOk = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${student.token}` },
+      payload: { activityId: found!.id },
+    });
+    expect(studentBookOk.statusCode).toBe(201);
+
+    // 社团负责人第二条申请被学校管理员驳回，不上架大厅
+    const secondApply = await app.inject({
       method: 'POST',
       url: '/api/activity-applications',
-      headers: { authorization: `Bearer ${student.token}` },
+      headers: { authorization: `Bearer ${leader.token}` },
       payload: {
-        clubId: 2,
-        title: '校园无人机夜飞体验',
-        description: '操场试飞四轴无人机',
-        category: '学术科技',
+        clubId: 1,
+        title: '草坪夜间激光秀',
+        description: '大型灯光演练',
+        category: '文艺体育',
         location: '东区操场',
-        startTime: '2027-02-22 19:00',
-        endTime: '2027-02-22 21:00',
+        startTime: '2027-02-25 19:00',
+        endTime: '2027-02-25 21:00',
         capacity: 50,
-        requiredItems: '注意保暖，禁止携带易燃物品',
+        requiredItems: '注意保暖',
         budgetAmount: 1500,
-        budgetDetail: '备用桨叶与场地照明租赁',
+        budgetDetail: '灯光租赁费用',
       },
     });
-    expect(stuApply.statusCode).toBe(201);
-    const stuAppId = (stuApply.json() as { id: number }).id;
+    expect(secondApply.statusCode).toBe(201);
+    const secondId = (secondApply.json() as { id: number }).id;
 
     const rejectRes = await app.inject({
       method: 'POST',
-      url: `/api/activity-applications/${stuAppId}/review`,
+      url: `/api/activity-applications/${secondId}/review`,
       headers: { authorization: `Bearer ${admin.token}` },
-      payload: { decision: 'rejected', reviewNote: '夜间操场飞行需先补充安全报备' },
+      payload: { decision: 'rejected', reviewNote: '夜间大型灯光需补充安全预案' },
     });
     expect(rejectRes.statusCode).toBe(200);
     const afterRejectActs = (await app.inject({ method: 'GET', url: '/api/activities' })).json() as Array<{
       title: string;
     }>;
-    expect(afterRejectActs.some((a) => a.title === '校园无人机夜飞体验')).toBe(false);
+    expect(afterRejectActs.some((a) => a.title === '草坪夜间激光秀')).toBe(false);
   });
 });
