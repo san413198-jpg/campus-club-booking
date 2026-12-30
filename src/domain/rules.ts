@@ -67,7 +67,8 @@ export function hasTimeOverlap(
 }
 
 export function normalizeDateTime(dt: string): string {
-  return dt.trim().replace('T', ' ');
+  const normalized = dt.trim().replace('T', ' ');
+  return normalized.length >= 16 ? normalized.slice(0, 16) : normalized;
 }
 
 export function hasDateTimeOverlap(

@@ -1453,6 +1453,26 @@ h1, h2, h3, h4 {
   font-size: 13px;
 }
 
+.form-feedback {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.form-feedback.is-error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #b91c1c;
+}
+
+.form-feedback.is-success {
+  background: rgba(13, 148, 136, 0.12);
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  color: #0f766e;
+}
+
 /* Toast */
 .toast-stack {
   position: fixed;

@@ -1260,43 +1260,133 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('apply-activity-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (currentRole() !== 'club_leader') {
-      showToast('仅社团负责人可提交活动发布方案', 'error');
+  const applyFeedback = document.getElementById('apply-form-feedback');
+  const budgetInput = document.getElementById('apply-budget');
+  const budgetDetailInput = document.getElementById('apply-budget-detail');
+  const budgetReqMark = document.getElementById('apply-budget-detail-req');
+
+  function setApplyFeedback(message, type = 'error') {
+    if (!applyFeedback) return;
+    if (!message) {
+      applyFeedback.textContent = '';
+      applyFeedback.className = 'form-feedback hidden';
       return;
     }
+    applyFeedback.textContent = message;
+    applyFeedback.className = `form-feedback is-${type}`;
+  }
+
+  function syncBudgetRequirement() {
+    const val = Number(budgetInput?.value || 0);
+    const needDetail = Number.isFinite(val) && val > 0;
+    if (budgetReqMark) budgetReqMark.classList.toggle('hidden', !needDetail);
+    if (budgetDetailInput) budgetDetailInput.required = needDetail;
+  }
+
+  syncBudgetRequirement();
+  budgetInput?.addEventListener('input', () => {
+    syncBudgetRequirement();
+    setApplyFeedback('');
+  });
+
+  const applyForm = document.getElementById('apply-activity-form');
+  applyForm.addEventListener('input', () => setApplyFeedback(''));
+  applyForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setApplyFeedback('');
+
+    if (currentRole() !== 'club_leader') {
+      const msg = '仅社团负责人可提交活动发布方案（请先用 leader01 登录）';
+      setApplyFeedback(msg, 'error');
+      showToast(msg, 'error');
+      return;
+    }
+
+    let clubId = Number(document.getElementById('apply-club-id').value);
+    if (!clubId) {
+      await loadClubs();
+      clubId = Number(document.getElementById('apply-club-id').value);
+    }
+    if (!clubId) {
+      const msg = '未获取到社团列表，请刷新页面后重试';
+      setApplyFeedback(msg, 'error');
+      showToast(msg, 'error');
+      return;
+    }
+
+    const title = document.getElementById('apply-title').value.trim();
+    const location = document.getElementById('apply-location').value.trim();
     const dateVal = document.getElementById('apply-date').value;
-    const startVal = document.getElementById('apply-start-time').value;
-    const endVal = document.getElementById('apply-end-time').value;
-    const budgetAmount = Number(document.getElementById('apply-budget').value || 0);
-    const budgetDetail = document.getElementById('apply-budget-detail').value.trim();
+    const startVal = (document.getElementById('apply-start-time').value || '').slice(0, 5);
+    const endVal = (document.getElementById('apply-end-time').value || '').slice(0, 5);
+    const requiredItems = document.getElementById('apply-items').value.trim();
+    const budgetAmount = Math.max(0, Math.round(Number(budgetInput.value || 0)));
+    const budgetDetail = budgetDetailInput.value.trim();
+    const description = document.getElementById('apply-desc').value.trim();
+
+    if (!dateVal || !startVal || !endVal || startVal >= endVal) {
+      const msg = '结束时间必须晚于开始时间，请检查活动时间段';
+      setApplyFeedback(msg, 'error');
+      showToast(msg, 'error');
+      document.getElementById('apply-end-time')?.focus();
+      return;
+    }
+    if (budgetAmount > 0 && !budgetDetail) {
+      const msg = '申请资金大于 0 元时，请填写「资金用途明细」（不需要资金请将金额改为 0）';
+      setApplyFeedback(msg, 'error');
+      showToast(msg, 'error');
+      budgetDetailInput?.focus();
+      return;
+    }
+
+    const submitBtn = document.getElementById('btn-submit-apply');
+    const originalText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '提交中...';
 
     try {
       await api('/api/activity-applications', {
         method: 'POST',
         body: JSON.stringify({
-          clubId: Number(document.getElementById('apply-club-id').value),
-          title: document.getElementById('apply-title').value,
+          clubId,
+          title,
           category: document.getElementById('apply-category').value,
           capacity: Number(document.getElementById('apply-capacity').value),
-          location: document.getElementById('apply-location').value,
+          location,
           startTime: `${dateVal} ${startVal}`,
           endTime: `${dateVal} ${endVal}`,
-          requiredItems: document.getElementById('apply-items').value,
+          requiredItems,
           budgetAmount,
           budgetDetail: budgetAmount === 0 && !budgetDetail ? '无需额外经费' : budgetDetail,
-          description: document.getElementById('apply-desc').value,
+          description,
         }),
       });
       document.getElementById('apply-title').value = '';
       document.getElementById('apply-items').value = '';
-      document.getElementById('apply-budget-detail').value = '';
+      budgetInput.value = '0';
+      budgetDetailInput.value = '';
       document.getElementById('apply-desc').value = '';
-      showToast('活动方案已提交！等待学校管理员审批后上架活动大厅', 'success');
-      await Promise.all([loadActivityApplications(), loadStats()]);
+      syncBudgetRequirement();
+
+      state.appStatusFilter = 'all';
+      document.querySelectorAll('#apply-status-filters .pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.appStatus === 'all');
+      });
+      document.querySelectorAll('#leader-apply-subtabs .pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.leaderApplyTab === 'apps');
+      });
+      document.getElementById('leader-apply-pane-apps').classList.remove('hidden');
+      document.getElementById('leader-apply-pane-venues').classList.add('hidden');
+
+      setApplyFeedback('已提交给学校管理员审批，可在右侧「我的申报」查看进度！', 'success');
+      showToast('活动与场地申请已提交！等待学校管理员审批', 'success');
+      await Promise.all([loadActivityApplications(), loadVenueRequests(), loadStats()]);
     } catch (err) {
+      setApplyFeedback(err.message, 'error');
       showToast(err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
     }
   });
 

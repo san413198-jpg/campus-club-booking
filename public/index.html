@@ -180,8 +180,8 @@
               <select id="apply-club-id" required></select>
             </label>
             <label>
-              <span>活动标题</span>
-              <input type="text" id="apply-title" placeholder="例如：春季草坪民谣分享会" required />
+              <span>活动标题 <em class="req">*</em></span>
+              <input type="text" id="apply-title" minlength="2" maxlength="128" placeholder="例如：春季草坪民谣分享会（至少 2 个字）" required />
             </label>
             <div class="form-row">
               <label>
@@ -203,8 +203,8 @@
                 <input type="date" id="apply-date" value="2027-01-18" required />
               </label>
               <label>
-                <span>借用场地（活动地点）</span>
-                <input type="text" id="apply-location" list="venue-presets" placeholder="例如：大学生活动中心 204 排练厅" required />
+                <span>借用场地（活动地点）<em class="req">*</em></span>
+                <input type="text" id="apply-location" minlength="2" maxlength="128" list="venue-presets" placeholder="例如：大学生活动中心 204 排练厅" required />
                 <datalist id="venue-presets">
                   <option value="大学生活动中心 302"></option>
                   <option value="大学生活动中心 204 排练厅"></option>
@@ -228,26 +228,27 @@
             </div>
             <label>
               <span>活动需携带物品 / 物资准备 <em class="req">*</em></span>
-              <textarea id="apply-items" rows="2" placeholder="例如：自备水杯与笔记本；社团提供器材包与饮水" required></textarea>
+              <textarea id="apply-items" rows="2" minlength="2" maxlength="500" placeholder="例如：自备水杯与笔记本；社团提供器材包与饮水（至少 2 个字）" required></textarea>
             </label>
             <div class="form-row">
               <label>
                 <span>申请资金（元）<em class="req">*</em></span>
-                <input type="number" id="apply-budget" min="0" max="100000" value="300" required />
+                <input type="number" id="apply-budget" min="0" max="100000" step="1" value="0" required />
               </label>
               <label>
                 <span>预算说明</span>
-                <input type="text" value="非 0 元须写明用途" disabled />
+                <input type="text" value="填 0 无需经费；大于 0 须写明细" disabled />
               </label>
             </div>
             <label>
-              <span>资金用途明细</span>
-              <textarea id="apply-budget-detail" rows="2" placeholder="例如：物料印刷 100 元 + 饮水补给 120 元 + 设备耗材 80 元"></textarea>
+              <span>资金用途明细 <em class="req hidden" id="apply-budget-detail-req">*</em></span>
+              <textarea id="apply-budget-detail" rows="2" maxlength="500" placeholder="若申请资金大于 0，请写明用途（如：物料印刷 100 元 + 饮水 100 元）"></textarea>
             </label>
             <label>
-              <span>活动简介与流程</span>
-              <textarea id="apply-desc" rows="3" placeholder="简要说明活动内容、流程与安全注意事项..." required></textarea>
+              <span>活动简介与流程 <em class="req">*</em></span>
+              <textarea id="apply-desc" rows="3" minlength="2" maxlength="1000" placeholder="简要说明活动内容、流程与安全注意事项（至少 2 个字）..." required></textarea>
             </label>
+            <div id="apply-form-feedback" class="form-feedback hidden" role="alert"></div>
             <button type="submit" class="btn btn-primary btn-block" id="btn-submit-apply">提交活动与场地申请</button>
           </form>
         </div>

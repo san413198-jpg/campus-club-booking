@@ -290,5 +290,27 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
     expect((leaderApproveBooking.json() as { booking: { approvalStatus: string } }).booking.approvalStatus).toBe(
       'approved',
     );
+
+    // 社团负责人用简短简介（2字）、带秒数时间（HH:mm:ss）、0元经费不填明细也可正常提交
+    const minimalLeaderApply = await app.inject({
+      method: 'POST',
+      url: '/api/activity-applications',
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: {
+        clubId: 1,
+        title: '桌游夜',
+        description: '聚会',
+        category: '文艺体育',
+        location: '大学生活动中心 101',
+        startTime: '2027-02-28 19:00:00',
+        endTime: '2027-02-28 21:00:00',
+        capacity: 20,
+        requiredItems: '无需',
+        budgetAmount: 0,
+        budgetDetail: '',
+      },
+    });
+    expect(minimalLeaderApply.statusCode).toBe(201);
+    expect((minimalLeaderApply.json() as { startTime: string }).startTime).toBe('2027-02-28 19:00');
   });
 });
