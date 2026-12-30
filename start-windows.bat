@@ -58,7 +58,11 @@ if errorlevel 1 (
 )
 
 echo.
-echo [4/4] Starting backend server at http://localhost:3456 ...
+echo [4/4] Checking port 3456 and starting server at http://localhost:3456 ...
+for /f "tokens=5" %%p in ('netstat -ano 2^>nul ^| findstr ":3456 " ^| findstr "LISTENING"') do (
+  echo Closing previous process on port 3456 (PID %%p^)...
+  taskkill /f /pid %%p >nul 2>&1
+)
 echo Keep this window open while using the app.
 echo.
 start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:3456"
