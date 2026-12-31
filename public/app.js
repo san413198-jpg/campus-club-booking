@@ -598,7 +598,7 @@ function openBookingModalById(activityId) {
       const questions = act.screeningQuestions || [];
       screeningBox.innerHTML = `
         <div class="panel-note" style="margin:0 0 10px;font-size:12.5px;">
-          请如实选择以下演出/表演基础与经验情况（<strong>无基础/无经验也可提交参加</strong>，社团负责人将综合安排）：
+          请对社团负责人设置的每项要求打 <strong>✓（符合）</strong> 或 <strong>✕（不符合）</strong>（<strong>无基础/无经验也可提交参加</strong>）：
         </div>
         ${questions
           .map(
@@ -606,13 +606,13 @@ function openBookingModalById(activityId) {
           <div class="screening-q-item" data-question="${escapeHtml(q)}">
             <span class="screening-q-title">${idx + 1}. ${escapeHtml(q)}</span>
             <div class="screening-q-options">
-              <label class="screening-opt">
+              <label class="screening-opt screening-opt-yes">
                 <input type="radio" name="screening-q-${idx}" value="true" />
-                <span>是（具备）</span>
+                <span class="mark-symbol">✓</span><span>符合</span>
               </label>
-              <label class="screening-opt">
+              <label class="screening-opt screening-opt-no">
                 <input type="radio" name="screening-q-${idx}" value="false" checked />
-                <span>否（暂无）</span>
+                <span class="mark-symbol">✕</span><span>不符合</span>
               </label>
             </div>
           </div>
@@ -1364,14 +1364,61 @@ function bindEvents() {
   const budgetReqMark = document.getElementById('apply-budget-detail-req');
   const enableScreeningInput = document.getElementById('apply-enable-screening');
   const screeningFieldsEl = document.getElementById('apply-screening-fields');
-  const screeningQuestionsInput = document.getElementById('apply-screening-questions');
+  const screeningBuilderList = document.getElementById('screening-builder-list');
+  const addScreeningBtn = document.getElementById('btn-add-screening-item');
+
+  function getBuilderQuestions() {
+    if (!screeningBuilderList) return [];
+    return Array.from(screeningBuilderList.querySelectorAll('.screening-builder-input')).map((el) => el.value);
+  }
+
+  function renderScreeningBuilder(items) {
+    if (!screeningBuilderList) return;
+    const rows = items.length > 0 ? items : ['是否有舞蹈、声乐或器乐基础？', '是否有相关舞台演出/晚会经验？'];
+    screeningBuilderList.innerHTML = rows
+      .map(
+        (val, idx) => `
+      <div class="screening-builder-row">
+        <span class="screening-builder-num">${idx + 1}.</span>
+        <input type="text" class="screening-builder-input" maxlength="160" value="${escapeHtml(val)}" placeholder="例如：是否有舞蹈或声乐基础？" />
+        ${
+          rows.length > 1
+            ? `<button type="button" class="screening-builder-remove" data-remove-idx="${idx}" title="删除此条" aria-label="删除此条">×</button>`
+            : ''
+        }
+      </div>
+    `,
+      )
+      .join('');
+
+    screeningBuilderList.querySelectorAll('.screening-builder-remove').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.removeIdx);
+        const current = getBuilderQuestions();
+        current.splice(idx, 1);
+        renderScreeningBuilder(current);
+      });
+    });
+  }
 
   enableScreeningInput?.addEventListener('change', () => {
     const enabled = enableScreeningInput.checked;
     screeningFieldsEl?.classList.toggle('hidden', !enabled);
-    if (enabled && screeningQuestionsInput && !screeningQuestionsInput.value.trim()) {
-      screeningQuestionsInput.value = '是否有舞蹈、声乐或器乐基础？\n是否有相关舞台演出/晚会经验？';
+    if (enabled && screeningBuilderList && screeningBuilderList.children.length === 0) {
+      renderScreeningBuilder(['是否有舞蹈、声乐或器乐基础？', '是否有相关舞台演出/晚会经验？']);
     }
+  });
+
+  addScreeningBtn?.addEventListener('click', () => {
+    const current = getBuilderQuestions();
+    if (current.length >= 10) {
+      showToast('最多可添加 10 条筛选要求', 'error');
+      return;
+    }
+    current.push('');
+    renderScreeningBuilder(current);
+    const inputs = screeningBuilderList?.querySelectorAll('.screening-builder-input');
+    inputs?.[inputs.length - 1]?.focus();
   });
 
   function setApplyFeedback(message, type = 'error') {
@@ -1434,8 +1481,7 @@ function bindEvents() {
     const description = document.getElementById('apply-desc').value.trim();
     const enableRoleScreening = Boolean(enableScreeningInput?.checked);
     const screeningQuestions = enableRoleScreening
-      ? (screeningQuestionsInput?.value || '')
-          .split('\n')
+      ? getBuilderQuestions()
           .map((s) => s.trim())
           .filter(Boolean)
       : [];
@@ -1455,10 +1501,10 @@ function bindEvents() {
       return;
     }
     if (enableRoleScreening && screeningQuestions.length === 0) {
-      const msg = '已启用演出/表演身份筛选，请至少填写 1 个筛选问题（每行一个）';
+      const msg = '已启用演出/表演身份筛选，请至少填写 1 条筛选要求';
       setApplyFeedback(msg, 'error');
       showToast(msg, 'error');
-      screeningQuestionsInput?.focus();
+      screeningBuilderList?.querySelector('.screening-builder-input')?.focus();
       return;
     }
 
@@ -1493,7 +1539,7 @@ function bindEvents() {
       document.getElementById('apply-desc').value = '';
       if (enableScreeningInput) enableScreeningInput.checked = false;
       screeningFieldsEl?.classList.add('hidden');
-      if (screeningQuestionsInput) screeningQuestionsInput.value = '';
+      if (screeningBuilderList) screeningBuilderList.innerHTML = '';
       syncBudgetRequirement();
 
       state.appStatusFilter = 'all';
