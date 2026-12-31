@@ -13,9 +13,16 @@ export const loginSchema = z.object({
   password: z.string().min(1, '请输入密码').max(64),
 });
 
+export const screeningAnswerSchema = z.object({
+  question: z.string().trim().min(1).max(160),
+  matched: z.boolean(),
+});
+
 export const createBookingSchema = z.object({
   activityId: z.number().int().positive('活动 ID 无效'),
   note: z.string().trim().max(200).optional().default(''),
+  participantRole: z.enum(['general', 'performer', 'audience']).optional().default('general'),
+  screeningAnswers: z.array(screeningAnswerSchema).max(10).optional().default([]),
 });
 
 export const createActivitySchema = z.object({
@@ -32,6 +39,8 @@ export const createActivitySchema = z.object({
   budgetAmount: z.number().int().min(0, '资金不能为负数').max(100000).optional().default(0),
   budgetDetail: z.string().trim().max(500).optional().default(''),
   organizerName: z.string().trim().max(64).optional(),
+  enableRoleScreening: z.boolean().optional().default(false),
+  screeningQuestions: z.array(z.string().trim().min(1).max(160)).max(10).optional().default([]),
 });
 
 const dateTimeRegex = /^\d{4}-\d{2}-\d{2}[ T]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -55,6 +64,8 @@ export const createActivityApplicationSchema = z
       .transform((v) => Math.round(v))
       .default(0),
     budgetDetail: z.string().trim().max(500).optional().default(''),
+    enableRoleScreening: z.boolean().optional().default(false),
+    screeningQuestions: z.array(z.string().trim().min(1).max(160)).max(10).optional().default([]),
   })
   .refine((v) => normalizeDateTime(v.startTime) < normalizeDateTime(v.endTime), {
     message: '结束时间必须晚于开始时间',
@@ -63,6 +74,10 @@ export const createActivityApplicationSchema = z
   .refine((v) => v.budgetAmount === 0 || v.budgetDetail.length >= 1, {
     message: '申请资金大于 0 时请说明资金用途明细',
     path: ['budgetDetail'],
+  })
+  .refine((v) => !v.enableRoleScreening || v.screeningQuestions.length >= 1, {
+    message: '启用演出/表演筛选要求时，请至少设置 1 项筛选问题',
+    path: ['screeningQuestions'],
   });
 
 export const reviewActivityApplicationSchema = z.object({

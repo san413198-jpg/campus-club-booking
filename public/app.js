@@ -9,6 +9,7 @@ const state = {
   onlyAvailable: false,
   clubCategory: '全部',
   appStatusFilter: 'all',
+  leaderTierFilter: 'all',
   clubs: [],
   activities: [],
   bookings: [],
@@ -497,6 +498,11 @@ function renderActivities() {
           <div class="card-facts">
             <div class="fact-line">${ICONS.bag}<span><strong>携带：</strong>${escapeHtml(act.requiredItems || '按现场安排即可')}</span></div>
             <div class="fact-line">${ICONS.wallet}<span><strong>经费：</strong>${act.budgetAmount > 0 ? `¥${act.budgetAmount}（${escapeHtml(act.budgetDetail || '活动补给')}）` : '无需额外经费'}</span></div>
+            ${
+              act.enableRoleScreening
+                ? `<div class="fact-line" style="color:var(--primary)">${ICONS.users}<span><strong>参与方式：</strong>可选「上台演出（填问卷分级）」或「当观众（免问卷）」</span></div>`
+                : ''
+            }
           </div>
           ${
             hasConflict
@@ -579,6 +585,48 @@ function openBookingModalById(activityId) {
   } else {
     itemsEl.classList.add('hidden');
   }
+
+  const roleSection = document.getElementById('booking-role-section');
+  const screeningBox = document.getElementById('booking-screening-box');
+  if (roleSection && screeningBox) {
+    if (act.enableRoleScreening) {
+      roleSection.classList.remove('hidden');
+      const audienceRadio = document.querySelector('input[name="booking-role"][value="audience"]');
+      if (audienceRadio) audienceRadio.checked = true;
+      screeningBox.classList.add('hidden');
+
+      const questions = act.screeningQuestions || [];
+      screeningBox.innerHTML = `
+        <div class="panel-note" style="margin:0 0 10px;font-size:12.5px;">
+          请如实选择以下演出/表演基础与经验情况（<strong>无基础/无经验也可提交参加</strong>，社团负责人将综合安排）：
+        </div>
+        ${questions
+          .map(
+            (q, idx) => `
+          <div class="screening-q-item" data-question="${escapeHtml(q)}">
+            <span class="screening-q-title">${idx + 1}. ${escapeHtml(q)}</span>
+            <div class="screening-q-options">
+              <label class="screening-opt">
+                <input type="radio" name="screening-q-${idx}" value="true" />
+                <span>是（具备）</span>
+              </label>
+              <label class="screening-opt">
+                <input type="radio" name="screening-q-${idx}" value="false" checked />
+                <span>否（暂无）</span>
+              </label>
+            </div>
+          </div>
+        `,
+          )
+          .join('')}
+      `;
+    } else {
+      roleSection.classList.add('hidden');
+      screeningBox.classList.add('hidden');
+      screeningBox.innerHTML = '';
+    }
+  }
+
   document.getElementById('booking-note').value = '';
   document.getElementById('booking-modal').classList.remove('hidden');
 }
@@ -736,6 +784,13 @@ async function loadBookings() {
                 <h3>${escapeHtml(b.activityTitle)}</h3>
                 <div class="venue-meta">
                   <span>${ICONS.pin} ${escapeHtml(b.activityLocation)}</span>
+                  ${
+                    b.participantRole === 'performer'
+                      ? `<span class="tier-pill tier-performer">上台演出 / 表演</span>`
+                      : b.participantRole === 'audience'
+                        ? `<span class="tier-pill tier-audience">观众 / 凑人数（免问卷）</span>`
+                        : ''
+                  }
                   ${b.note ? `<span>${ICONS.note} 备注：${escapeHtml(b.note)}</span>` : ''}
                 </div>
                 ${
@@ -908,6 +963,11 @@ function renderAppDetailsBlock(app) {
     <div class="card-facts" style="margin:4px 0 0">
       <div class="fact-line">${ICONS.bag}<span><strong>携带物品：</strong>${escapeHtml(app.requiredItems)}</span></div>
       <div class="fact-line">${ICONS.wallet}<span><strong>资金明细：</strong>${escapeHtml(app.budgetDetail || (app.budgetAmount > 0 ? '详见预算说明' : '无需经费'))}</span></div>
+      ${
+        app.enableRoleScreening
+          ? `<div class="fact-line" style="color:var(--primary)">${ICONS.users}<span><strong>演出筛选问卷：</strong>${escapeHtml((app.screeningQuestions || []).join(' / '))}（观众免填）</span></div>`
+          : ''
+      }
     </div>
     ${
       app.reviewNote
@@ -1241,15 +1301,43 @@ function bindEvents() {
     if (e.target.id === 'detail-modal') document.getElementById('detail-modal').classList.add('hidden');
   });
 
+  document.getElementById('booking-role-choices')?.addEventListener('change', (e) => {
+    const target = e.target;
+    if (target && target.name === 'booking-role') {
+      const screeningBox = document.getElementById('booking-screening-box');
+      if (screeningBox) {
+        screeningBox.classList.toggle('hidden', target.value !== 'performer');
+      }
+    }
+  });
+
   document.getElementById('booking-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.pendingBookingActivity) return;
+    const act = state.pendingBookingActivity;
+    let participantRole = 'general';
+    const screeningAnswers = [];
+
+    if (act.enableRoleScreening) {
+      const selectedRole = document.querySelector('input[name="booking-role"]:checked')?.value || 'audience';
+      participantRole = selectedRole === 'performer' ? 'performer' : 'audience';
+      if (participantRole === 'performer') {
+        document.querySelectorAll('#booking-screening-box .screening-q-item').forEach((item, idx) => {
+          const question = item.dataset.question || '';
+          const val = document.querySelector(`input[name="screening-q-${idx}"]:checked`)?.value === 'true';
+          if (question) screeningAnswers.push({ question, matched: val });
+        });
+      }
+    }
+
     try {
       await api('/api/bookings', {
         method: 'POST',
         body: JSON.stringify({
-          activityId: state.pendingBookingActivity.id,
+          activityId: act.id,
           note: document.getElementById('booking-note').value,
+          participantRole,
+          screeningAnswers,
         }),
       });
       document.getElementById('booking-modal').classList.add('hidden');
@@ -1260,10 +1348,31 @@ function bindEvents() {
     }
   });
 
+  document.querySelectorAll('#leader-tier-filters .pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      state.leaderTierFilter = pill.dataset.tier || 'all';
+      document.querySelectorAll('#leader-tier-filters .pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.tier === state.leaderTierFilter);
+      });
+      renderLeaderBookingsList();
+    });
+  });
+
   const applyFeedback = document.getElementById('apply-form-feedback');
   const budgetInput = document.getElementById('apply-budget');
   const budgetDetailInput = document.getElementById('apply-budget-detail');
   const budgetReqMark = document.getElementById('apply-budget-detail-req');
+  const enableScreeningInput = document.getElementById('apply-enable-screening');
+  const screeningFieldsEl = document.getElementById('apply-screening-fields');
+  const screeningQuestionsInput = document.getElementById('apply-screening-questions');
+
+  enableScreeningInput?.addEventListener('change', () => {
+    const enabled = enableScreeningInput.checked;
+    screeningFieldsEl?.classList.toggle('hidden', !enabled);
+    if (enabled && screeningQuestionsInput && !screeningQuestionsInput.value.trim()) {
+      screeningQuestionsInput.value = '是否有舞蹈、声乐或器乐基础？\n是否有相关舞台演出/晚会经验？';
+    }
+  });
 
   function setApplyFeedback(message, type = 'error') {
     if (!applyFeedback) return;
@@ -1323,6 +1432,13 @@ function bindEvents() {
     const budgetAmount = Math.max(0, Math.round(Number(budgetInput.value || 0)));
     const budgetDetail = budgetDetailInput.value.trim();
     const description = document.getElementById('apply-desc').value.trim();
+    const enableRoleScreening = Boolean(enableScreeningInput?.checked);
+    const screeningQuestions = enableRoleScreening
+      ? (screeningQuestionsInput?.value || '')
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
 
     if (!dateVal || !startVal || !endVal || startVal >= endVal) {
       const msg = '结束时间必须晚于开始时间，请检查活动时间段';
@@ -1336,6 +1452,13 @@ function bindEvents() {
       setApplyFeedback(msg, 'error');
       showToast(msg, 'error');
       budgetDetailInput?.focus();
+      return;
+    }
+    if (enableRoleScreening && screeningQuestions.length === 0) {
+      const msg = '已启用演出/表演身份筛选，请至少填写 1 个筛选问题（每行一个）';
+      setApplyFeedback(msg, 'error');
+      showToast(msg, 'error');
+      screeningQuestionsInput?.focus();
       return;
     }
 
@@ -1359,6 +1482,8 @@ function bindEvents() {
           budgetAmount,
           budgetDetail: budgetAmount === 0 && !budgetDetail ? '无需额外经费' : budgetDetail,
           description,
+          enableRoleScreening,
+          screeningQuestions,
         }),
       });
       document.getElementById('apply-title').value = '';
@@ -1366,6 +1491,9 @@ function bindEvents() {
       budgetInput.value = '0';
       budgetDetailInput.value = '';
       document.getElementById('apply-desc').value = '';
+      if (enableScreeningInput) enableScreeningInput.checked = false;
+      screeningFieldsEl?.classList.add('hidden');
+      if (screeningQuestionsInput) screeningQuestionsInput.value = '';
       syncBudgetRequirement();
 
       state.appStatusFilter = 'all';

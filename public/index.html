@@ -248,6 +248,21 @@
               <span>活动简介与流程 <em class="req">*</em></span>
               <textarea id="apply-desc" rows="3" minlength="2" maxlength="1000" placeholder="简要说明活动内容、流程与安全注意事项（至少 2 个字）..." required></textarea>
             </label>
+            <div class="screening-config-box">
+              <label class="toggle-chip" style="width:100%;justify-content:flex-start;">
+                <input type="checkbox" id="apply-enable-screening" />
+                <span><strong>区分「上台演出」与「观众/凑人数」</strong>（演出类活动可设筛选要求，观众免问卷）</span>
+              </label>
+              <div id="apply-screening-fields" class="hidden" style="margin-top:10px;">
+                <label>
+                  <span>演出/表演人员筛选问卷（每行一个问题，学生选「是/否」）</span>
+                  <textarea id="apply-screening-questions" rows="3" placeholder="是否有舞蹈或声乐基础？&#10;是否有相关舞台演出经验？"></textarea>
+                </label>
+                <p class="panel-note" style="margin:6px 0 0;font-size:12px;">
+                  无基础/无经验也可报名；系统将自动在「审核学生报名」中标注：全符合 → <strong>推荐参加</strong>，部分符合 → <strong>可参加</strong>，均不符合 → <strong>不建议参加</strong>；选「当观众/凑人数」无需填问卷。
+                </p>
+              </div>
+            </div>
             <div id="apply-form-feedback" class="form-feedback hidden" role="alert"></div>
             <button type="submit" class="btn btn-primary btn-block" id="btn-submit-apply">提交活动与场地申请</button>
           </form>
@@ -294,7 +309,14 @@
         <div class="panel-head">
           <div>
             <h3>学生报名申请列表</h3>
-            <p class="panel-note" style="margin-bottom:0">可填写审核备注后点击「通过报名」或「拒绝报名」。</p>
+            <p class="panel-note" style="margin-bottom:0">系统已按演出筛选条件自动分级（推荐参加 / 可参加 / 不建议参加），观众免问卷直接显示。</p>
+          </div>
+          <div class="filter-pills" id="leader-tier-filters">
+            <button type="button" class="pill active" data-tier="all">全部</button>
+            <button type="button" class="pill" data-tier="recommended">推荐参加</button>
+            <button type="button" class="pill" data-tier="acceptable">可参加</button>
+            <button type="button" class="pill" data-tier="not_recommended">不建议参加</button>
+            <button type="button" class="pill" data-tier="audience">观众/免问卷</button>
           </div>
         </div>
         <div id="leader-bookings-list" class="list-stack"></div>
@@ -428,6 +450,26 @@
       <p id="booking-modal-subtitle" class="panel-note"></p>
       <div class="info-callout hidden" id="booking-modal-items"></div>
       <form id="booking-form" class="stack-form">
+        <div id="booking-role-section" class="hidden">
+          <span style="display:block;font-size:13px;font-weight:700;margin-bottom:8px;">选择参加身份 <em class="req">*</em></span>
+          <div class="role-choice-grid" id="booking-role-choices">
+            <label class="role-choice-card">
+              <input type="radio" name="booking-role" value="audience" checked />
+              <div>
+                <strong>当观众 / 凑人数</strong>
+                <small>无需填写筛选问卷，直接报名参加</small>
+              </div>
+            </label>
+            <label class="role-choice-card">
+              <input type="radio" name="booking-role" value="performer" />
+              <div>
+                <strong>上台演出 / 参与表演</strong>
+                <small>需回答基础与经验问卷（无基础也可报名）</small>
+              </div>
+            </label>
+          </div>
+          <div id="booking-screening-box" class="screening-questions-box hidden"></div>
+        </div>
         <label>
           <span>报名说明 / 备注（选填）</span>
           <input type="text" id="booking-note" maxlength="200" placeholder="例如：有吉他基础，想参加现场合奏" />

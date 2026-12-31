@@ -88,3 +88,67 @@ export function sanitizeUser<T extends { passwordHash?: string }>(user: T): Omit
   const { passwordHash: _removed, ...safe } = user;
   return safe;
 }
+
+export type ParticipantRole = 'general' | 'performer' | 'audience';
+export type RecommendationLevel = 'recommended' | 'acceptable' | 'not_recommended' | 'audience' | 'none';
+
+export interface ScreeningAnswer {
+  question: string;
+  matched: boolean;
+}
+
+export function parseScreeningQuestions(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.map((item) => String(item).trim()).filter(Boolean);
+    }
+  } catch {
+    // ignore malformed json
+  }
+  return [];
+}
+
+export function parseScreeningAnswers(raw: string | null | undefined): ScreeningAnswer[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((item) => item && typeof item.question === 'string')
+        .map((item) => ({
+          question: String(item.question).trim(),
+          matched: Boolean(item.matched),
+        }));
+    }
+  } catch {
+    // ignore malformed json
+  }
+  return [];
+}
+
+export function computeRecommendationLevel(
+  enableRoleScreening: boolean,
+  participantRole: ParticipantRole,
+  answers: ScreeningAnswer[],
+): RecommendationLevel {
+  if (!enableRoleScreening || participantRole === 'general') {
+    return 'none';
+  }
+  if (participantRole === 'audience') {
+    return 'audience';
+  }
+  if (answers.length === 0) {
+    return 'recommended';
+  }
+  const matchedCount = answers.filter((a) => a.matched).length;
+  if (matchedCount === answers.length) {
+    return 'recommended';
+  }
+  if (matchedCount > 0) {
+    return 'acceptable';
+  }
+  return 'not_recommended';
+}
+

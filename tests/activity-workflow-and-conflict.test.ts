@@ -313,4 +313,124 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
     expect(minimalLeaderApply.statusCode).toBe(201);
     expect((minimalLeaderApply.json() as { startTime: string }).startTime).toBe('2027-02-28 19:00');
   });
+
+  it('演出筛选问卷：观众免填问卷，演出人员按基础与经验自动分级（推荐参加/可参加/不建议参加）且无基础也可报名', async () => {
+    const leader = await login(app, 'leader01', '123456');
+    const admin = await login(app, 'admin01', 'admin123');
+    const stuAudience = await login(app, '20260001', '123456');
+    const stuRecommended = await login(app, '20260002', '123456');
+    const stuAcceptable = await login(app, '20260013', '123456');
+    const stuNotRec = await login(app, '20260014', '123456');
+
+    const applyRes = await app.inject({
+      method: 'POST',
+      url: '/api/activity-applications',
+      headers: { authorization: `Bearer ${leader.token}` },
+      payload: {
+        clubId: 1,
+        title: '春季校园音乐舞蹈晚会',
+        description: '招募上台演出人员与现场观众，演出需填写基础问卷，观众直接参加。',
+        category: '文艺体育',
+        location: '大学生活动中心大礼堂',
+        startTime: '2027-03-05 19:00',
+        endTime: '2027-03-05 21:30',
+        capacity: 120,
+        requiredItems: '演出人员自备服装与道具；观众免带物品',
+        budgetAmount: 500,
+        budgetDetail: '舞台灯光音响 500 元',
+        enableRoleScreening: true,
+        screeningQuestions: ['是否有舞蹈基础？', '是否有相关舞台演出经验？'],
+      },
+    });
+    expect(applyRes.statusCode).toBe(201);
+    const appId = (applyRes.json() as { id: number }).id;
+
+    const approveRes = await app.inject({
+      method: 'POST',
+      url: `/api/activity-applications/${appId}/review`,
+      headers: { authorization: `Bearer ${admin.token}` },
+      payload: { decision: 'approved', reviewNote: '准予举办' },
+    });
+    expect(approveRes.statusCode).toBe(200);
+    const actId = (approveRes.json() as { activity: { id: number; enableRoleScreening: boolean } }).activity.id;
+    expect((approveRes.json() as { activity: { enableRoleScreening: boolean } }).activity.enableRoleScreening).toBe(true);
+
+    // 1. 观众/凑人数：无需填问卷，直接报名
+    const bAud = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${stuAudience.token}` },
+      payload: { activityId: actId, participantRole: 'audience', note: '当观众加油' },
+    });
+    expect(bAud.statusCode).toBe(201);
+    expect((bAud.json() as { booking: { recommendationLevel: string } }).booking.recommendationLevel).toBe('audience');
+
+    // 2. 上台演出（两项全符合）-> recommended
+    const bRec = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${stuRecommended.token}` },
+      payload: {
+        activityId: actId,
+        participantRole: 'performer',
+        screeningAnswers: [
+          { question: '是否有舞蹈基础？', matched: true },
+          { question: '是否有相关舞台演出经验？', matched: true },
+        ],
+      },
+    });
+    expect(bRec.statusCode).toBe(201);
+    expect((bRec.json() as { booking: { recommendationLevel: string } }).booking.recommendationLevel).toBe('recommended');
+
+    // 3. 上台演出（仅一项符合）-> acceptable
+    const bAcc = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${stuAcceptable.token}` },
+      payload: {
+        activityId: actId,
+        participantRole: 'performer',
+        screeningAnswers: [
+          { question: '是否有舞蹈基础？', matched: true },
+          { question: '是否有相关舞台演出经验？', matched: false },
+        ],
+      },
+    });
+    expect(bAcc.statusCode).toBe(201);
+    expect((bAcc.json() as { booking: { recommendationLevel: string } }).booking.recommendationLevel).toBe('acceptable');
+
+    // 4. 上台演出（无基础也无经验）-> 仍可报名成功，但分级为 not_recommended
+    const bNotRec = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: { authorization: `Bearer ${stuNotRec.token}` },
+      payload: {
+        activityId: actId,
+        participantRole: 'performer',
+        screeningAnswers: [
+          { question: '是否有舞蹈基础？', matched: false },
+          { question: '是否有相关舞台演出经验？', matched: false },
+        ],
+      },
+    });
+    expect(bNotRec.statusCode).toBe(201);
+    expect((bNotRec.json() as { booking: { recommendationLevel: string } }).booking.recommendationLevel).toBe('not_recommended');
+
+    // 5. 社团负责人端可看到全部 4 条报名及对应分级
+    const mgrRes = await app.inject({
+      method: 'GET',
+      url: '/api/bookings/manage',
+      headers: { authorization: `Bearer ${leader.token}` },
+    });
+    expect(mgrRes.statusCode).toBe(200);
+    const managed = (mgrRes.json() as Array<{ activityId: number; recommendationLevel: string }>).filter(
+      (b) => b.activityId === actId,
+    );
+    expect(managed.map((m) => m.recommendationLevel).sort()).toEqual([
+      'acceptable',
+      'audience',
+      'not_recommended',
+      'recommended',
+    ]);
+  });
 });

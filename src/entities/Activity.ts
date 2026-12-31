@@ -49,6 +49,12 @@ export class Activity {
   @Column('varchar', { length: 64, default: '社团负责人' })
   organizerName!: string;
 
+  @Column('boolean', { default: false })
+  enableRoleScreening!: boolean;
+
+  @Column('text', { default: '[]' })
+  screeningQuestionsJson!: string;
+
   @Column('varchar', { length: 16, default: 'published' })
   status!: ActivityStatus;
 

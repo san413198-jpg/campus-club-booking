@@ -49,6 +49,12 @@ export class ActivityApplication {
   @Column('varchar', { length: 500, default: '' })
   budgetDetail!: string;
 
+  @Column('boolean', { default: false })
+  enableRoleScreening!: boolean;
+
+  @Column('text', { default: '[]' })
+  screeningQuestionsJson!: string;
+
   @Column('varchar', { length: 24, default: 'pending' })
   status!: ActivityApplicationStatus;
 
