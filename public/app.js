@@ -598,7 +598,7 @@ function openBookingModalById(activityId) {
       const questions = act.screeningQuestions || [];
       screeningBox.innerHTML = `
         <div class="panel-note" style="margin:0 0 10px;font-size:12.5px;">
-          请对社团负责人设置的每项要求打 <strong>✓（符合）</strong> 或 <strong>✕（不符合）</strong>（<strong>无基础/无经验也可提交参加</strong>）：
+          请对社团负责人设置的每项要求打 <strong>✓（符合）</strong> 或 <strong>✕（不符合）</strong>（至少需符合 1 项才可报名上台演出）：
         </div>
         ${questions
           .map(
@@ -619,6 +619,9 @@ function openBookingModalById(activityId) {
         `,
           )
           .join('')}
+        <div id="booking-screening-warning" class="form-feedback is-error hidden" style="margin-top:8px;">
+          当前所有条件均不符合，不可报名上台演出（可改选上方「当观众 / 凑人数」直接参加）。
+        </div>
       `;
     } else {
       roleSection.classList.add('hidden');
@@ -628,7 +631,40 @@ function openBookingModalById(activityId) {
   }
 
   document.getElementById('booking-note').value = '';
+  syncBookingScreeningGuard();
   document.getElementById('booking-modal').classList.remove('hidden');
+}
+
+function syncBookingScreeningGuard() {
+  const act = state.pendingBookingActivity;
+  const confirmBtn = document.getElementById('btn-confirm-booking');
+  const warningEl = document.getElementById('booking-screening-warning');
+  if (!confirmBtn) return;
+
+  if (!act || !act.enableRoleScreening) {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = '提交参加申请';
+    if (warningEl) warningEl.classList.add('hidden');
+    return;
+  }
+
+  const selectedRole = document.querySelector('input[name="booking-role"]:checked')?.value || 'audience';
+  if (selectedRole !== 'performer') {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = '提交参加申请';
+    if (warningEl) warningEl.classList.add('hidden');
+    return;
+  }
+
+  const items = document.querySelectorAll('#booking-screening-box .screening-q-item');
+  const anyMatched = Array.from(items).some((_, idx) => {
+    return document.querySelector(`input[name="screening-q-${idx}"]:checked`)?.value === 'true';
+  });
+
+  const blocked = items.length > 0 && !anyMatched;
+  confirmBtn.disabled = blocked;
+  confirmBtn.textContent = blocked ? '条件均不符合，不可报名演出' : '提交参加申请';
+  if (warningEl) warningEl.classList.toggle('hidden', !blocked);
 }
 
 function openDetailModal(act) {
@@ -1308,7 +1344,12 @@ function bindEvents() {
       if (screeningBox) {
         screeningBox.classList.toggle('hidden', target.value !== 'performer');
       }
+      syncBookingScreeningGuard();
     }
+  });
+
+  document.getElementById('booking-screening-box')?.addEventListener('change', () => {
+    syncBookingScreeningGuard();
   });
 
   document.getElementById('booking-form').addEventListener('submit', async (e) => {
@@ -1327,6 +1368,11 @@ function bindEvents() {
           const val = document.querySelector(`input[name="screening-q-${idx}"]:checked`)?.value === 'true';
           if (question) screeningAnswers.push({ question, matched: val });
         });
+        if (screeningAnswers.length > 0 && screeningAnswers.every((a) => !a.matched)) {
+          syncBookingScreeningGuard();
+          showToast('当前所有筛选条件均不符合，暂不可报名演出（可改选当观众）', 'error');
+          return;
+        }
       }
     }
 

@@ -279,20 +279,6 @@ export async function bookActivity(
       }
     }
 
-    const updateRes = await manager
-      .createQueryBuilder()
-      .update(Activity)
-      .set({ bookedCount: () => '"bookedCount" + 1' })
-      .where('id = :id AND status = :status AND "bookedCount" < capacity', {
-        id: input.activityId,
-        status: 'published',
-      })
-      .execute();
-
-    if (!updateRes.affected || updateRes.affected === 0) {
-      throw new AppError(409, 'activity_full', '活动名额已满，请选择其他场次');
-    }
-
     const enableScreening = Boolean(activity.enableRoleScreening);
     const questions = parseScreeningQuestions(activity.screeningQuestionsJson);
     let participantRole: ParticipantRole = 'general';
@@ -314,7 +300,29 @@ export async function bookActivity(
                 question: a.question.trim(),
                 matched: Boolean(a.matched),
               }));
+
+        if (normalizedAnswers.length > 0 && normalizedAnswers.every((a) => !a.matched)) {
+          throw new AppError(
+            400,
+            'screening_not_met',
+            '您当前不符合社团发布的任何筛选条件，暂不可报名上台演出（可改选「当观众 / 凑人数」参加）',
+          );
+        }
       }
+    }
+
+    const updateRes = await manager
+      .createQueryBuilder()
+      .update(Activity)
+      .set({ bookedCount: () => '"bookedCount" + 1' })
+      .where('id = :id AND status = :status AND "bookedCount" < capacity', {
+        id: input.activityId,
+        status: 'published',
+      })
+      .execute();
+
+    if (!updateRes.affected || updateRes.affected === 0) {
+      throw new AppError(409, 'activity_full', '活动名额已满，请选择其他场次');
     }
 
     const recommendationLevel = computeRecommendationLevel(enableScreening, participantRole, normalizedAnswers);

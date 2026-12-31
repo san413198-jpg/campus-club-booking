@@ -399,7 +399,7 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
     expect(bAcc.statusCode).toBe(201);
     expect((bAcc.json() as { booking: { recommendationLevel: string } }).booking.recommendationLevel).toBe('acceptable');
 
-    // 4. 上台演出（无基础也无经验）-> 仍可报名成功，但分级为 not_recommended
+    // 4. 上台演出（条件全不符合）-> 直接拦截，返回 400 screening_not_met，不允许报名
     const bNotRec = await app.inject({
       method: 'POST',
       url: '/api/bookings',
@@ -413,10 +413,10 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
         ],
       },
     });
-    expect(bNotRec.statusCode).toBe(201);
-    expect((bNotRec.json() as { booking: { recommendationLevel: string } }).booking.recommendationLevel).toBe('not_recommended');
+    expect(bNotRec.statusCode).toBe(400);
+    expect((bNotRec.json() as { reason: string }).reason).toBe('screening_not_met');
 
-    // 5. 社团负责人端可看到全部 4 条报名及对应分级
+    // 5. 社团负责人端可看到全部 3 条有效报名及对应分级（不含被拦截的）
     const mgrRes = await app.inject({
       method: 'GET',
       url: '/api/bookings/manage',
@@ -429,7 +429,6 @@ describe('三方职责闭环、学生报名审核、社团发布审核与个人�
     expect(managed.map((m) => m.recommendationLevel).sort()).toEqual([
       'acceptable',
       'audience',
-      'not_recommended',
       'recommended',
     ]);
   });

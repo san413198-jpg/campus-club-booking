@@ -319,13 +319,13 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       approvalStatus: 'pending',
       reviewerId: null,
       reviewNote: '',
-      note: '虽然没有舞台经验但想挑战上台弹唱一首',
+      note: '有木吉他基础，想挑战第一次上台弹唱',
       participantRole: 'performer',
       screeningAnswersJson: JSON.stringify([
-        { question: '是否有舞蹈、声乐或器乐基础？', matched: false },
+        { question: '是否有舞蹈、声乐或器乐基础？', matched: true },
         { question: '是否有相关舞台演出/晚会经验？', matched: false },
       ]),
-      recommendationLevel: 'not_recommended',
+      recommendationLevel: 'acceptable',
     }),
     bookingRepo.create({
       activityId: activities[1].id,
