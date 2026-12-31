@@ -8,14 +8,19 @@ import { ActivityApplication } from '../entities/ActivityApplication';
 import { AppError } from '../domain/errors';
 import {
   calcRemainingSeats,
+  computeRecommendationLevel,
   hashPassword,
   hasDateTimeOverlap,
   hasTimeOverlap,
   normalizeDateTime,
+  parseScreeningAnswers,
+  parseScreeningQuestions,
   sanitizeUser,
   signToken,
   verifyPassword,
   type AuthPayload,
+  type ParticipantRole,
+  type ScreeningAnswer,
 } from '../domain/rules';
 
 export interface ActivityConflictInfo {
@@ -45,6 +50,8 @@ export interface ActivityView {
   budgetAmount: number;
   budgetDetail: string;
   organizerName: string;
+  enableRoleScreening: boolean;
+  screeningQuestions: string[];
   status: string;
   myBookingId: number | null;
   myBookingStatus: string | null;
@@ -154,6 +161,8 @@ export async function listActivities(
       budgetAmount: act.budgetAmount ?? 0,
       budgetDetail: act.budgetDetail || '',
       organizerName: act.organizerName || club?.presidentName || '社团负责人',
+      enableRoleScreening: Boolean(act.enableRoleScreening),
+      screeningQuestions: parseScreeningQuestions(act.screeningQuestionsJson),
       status: act.status,
       myBookingId: booking?.id ?? null,
       myBookingStatus: booking?.status ?? null,
@@ -221,7 +230,12 @@ export async function getUserProfile(ds: DataSource, userId: number) {
 export async function bookActivity(
   ds: DataSource,
   user: AuthPayload,
-  input: { activityId: number; note: string },
+  input: {
+    activityId: number;
+    note: string;
+    participantRole?: ParticipantRole;
+    screeningAnswers?: ScreeningAnswer[];
+  },
 ) {
   if (user.role !== 'student') {
     throw new AppError(403, 'forbidden', '仅学生账号可申请参加活动，社团负责人与学校管理员不可报名');
@@ -279,6 +293,33 @@ export async function bookActivity(
       throw new AppError(409, 'activity_full', '活动名额已满，请选择其他场次');
     }
 
+    const enableScreening = Boolean(activity.enableRoleScreening);
+    const questions = parseScreeningQuestions(activity.screeningQuestionsJson);
+    let participantRole: ParticipantRole = 'general';
+    let normalizedAnswers: ScreeningAnswer[] = [];
+
+    if (enableScreening) {
+      participantRole =
+        input.participantRole === 'performer' || (input.screeningAnswers && input.screeningAnswers.length > 0)
+          ? 'performer'
+          : 'audience';
+      if (participantRole === 'performer') {
+        const answerMap = new Map(
+          (input.screeningAnswers || []).map((a) => [a.question.trim(), Boolean(a.matched)]),
+        );
+        normalizedAnswers =
+          questions.length > 0
+            ? questions.map((q) => ({ question: q, matched: answerMap.get(q) ?? false }))
+            : (input.screeningAnswers || []).map((a) => ({
+                question: a.question.trim(),
+                matched: Boolean(a.matched),
+              }));
+      }
+    }
+
+    const recommendationLevel = computeRecommendationLevel(enableScreening, participantRole, normalizedAnswers);
+    const screeningAnswersJson = JSON.stringify(normalizedAnswers);
+
     let saved: Booking;
     if (existing) {
       existing.status = 'confirmed';
@@ -286,6 +327,9 @@ export async function bookActivity(
       existing.reviewerId = null;
       existing.reviewNote = '';
       existing.note = input.note;
+      existing.participantRole = participantRole;
+      existing.screeningAnswersJson = screeningAnswersJson;
+      existing.recommendationLevel = recommendationLevel;
       saved = await bookingRepo.save(existing);
     } else {
       saved = await bookingRepo.save(
@@ -298,6 +342,9 @@ export async function bookActivity(
           reviewerId: null,
           reviewNote: '',
           note: input.note,
+          participantRole,
+          screeningAnswersJson,
+          recommendationLevel,
         }),
       );
     }
@@ -352,6 +399,9 @@ export async function listMyBookings(ds: DataSource, userId: number) {
       organizerName: act?.organizerName ?? club?.presidentName ?? '社团负责人',
       clubName: club?.name ?? '校园社团',
       remaining: act ? calcRemainingSeats(act.capacity, act.bookedCount) : 0,
+      participantRole: b.participantRole || 'general',
+      screeningAnswers: parseScreeningAnswers(b.screeningAnswersJson),
+      recommendationLevel: b.recommendationLevel || 'none',
     };
   });
 }
@@ -388,10 +438,14 @@ export async function listClubBookingsForReview(ds: DataSource, user: AuthPayloa
       activityStartTime: act?.startTime ?? '',
       activityEndTime: act?.endTime ?? '',
       activityLocation: act?.location ?? '',
+      enableRoleScreening: Boolean(act?.enableRoleScreening),
       studentName: stu?.name ?? '同学',
       studentId: stu?.studentId ?? '',
       department: stu?.department ?? '',
       note: b.note,
+      participantRole: b.participantRole || 'general',
+      screeningAnswers: parseScreeningAnswers(b.screeningAnswersJson),
+      recommendationLevel: b.recommendationLevel || 'none',
       approvalStatus: b.approvalStatus ?? 'pending',
       reviewNote: b.reviewNote ?? '',
       reviewerName: b.reviewerId ? userMap.get(b.reviewerId)?.name ?? '社团负责人' : null,
@@ -587,6 +641,8 @@ export async function createActivityApplication(
     requiredItems: string;
     budgetAmount: number;
     budgetDetail: string;
+    enableRoleScreening?: boolean;
+    screeningQuestions?: string[];
   },
 ) {
   if (user.role !== 'club_leader') {
@@ -632,6 +688,11 @@ export async function createActivityApplication(
     );
   }
 
+  const enableRoleScreening = Boolean(input.enableRoleScreening);
+  const screeningQuestions = enableRoleScreening
+    ? (input.screeningQuestions ?? []).map((q) => q.trim()).filter(Boolean)
+    : [];
+
   const repo = ds.getRepository(ActivityApplication);
   const saved = await repo.save(
     repo.create({
@@ -649,6 +710,8 @@ export async function createActivityApplication(
       requiredItems: input.requiredItems,
       budgetAmount: input.budgetAmount,
       budgetDetail: input.budgetDetail,
+      enableRoleScreening,
+      screeningQuestionsJson: JSON.stringify(screeningQuestions),
       status: 'pending',
       reviewerId: null,
       reviewNote: '',
@@ -658,6 +721,8 @@ export async function createActivityApplication(
 
   return {
     ...saved,
+    enableRoleScreening: Boolean(saved.enableRoleScreening),
+    screeningQuestions,
     clubName: club.name,
     applicantName: user.name,
   };
@@ -743,6 +808,8 @@ export async function reviewActivityApplication(
           budgetAmount: application.budgetAmount,
           budgetDetail: application.budgetDetail,
           organizerName: applicant?.name || club?.presidentName || '社团负责人',
+          enableRoleScreening: Boolean(application.enableRoleScreening),
+          screeningQuestionsJson: application.screeningQuestionsJson || '[]',
           status: 'published',
         }),
       );

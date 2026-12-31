@@ -33,6 +33,15 @@ export class Booking {
   @Column('varchar', { length: 256, default: '' })
   note!: string;
 
+  @Column('varchar', { length: 24, default: 'general' })
+  participantRole!: string;
+
+  @Column('text', { default: '[]' })
+  screeningAnswersJson!: string;
+
+  @Column('varchar', { length: 24, default: 'none' })
+  recommendationLevel!: string;
+
   @CreateDateColumn({ type: 'datetime' })
   createdAt!: Date;
 

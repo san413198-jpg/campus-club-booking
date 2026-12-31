@@ -80,6 +80,26 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
     }),
   );
 
+  const student3 = await userRepo.save(
+    userRepo.create({
+      studentId: '20260013',
+      name: '林诗涵',
+      passwordHash: hashPassword('123456'),
+      role: 'student',
+      department: '人文与传播学院',
+    }),
+  );
+
+  const student4 = await userRepo.save(
+    userRepo.create({
+      studentId: '20260014',
+      name: '张子轩',
+      passwordHash: hashPassword('123456'),
+      role: 'student',
+      department: '自动化学院',
+    }),
+  );
+
   const clubs = await clubRepo.save([
     clubRepo.create({
       name: '星弦吉他与原创音乐社',
@@ -155,7 +175,7 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
     actRepo.create({
       clubId: music.id,
       title: '冬日暖光不插电音乐开放麦',
-      description: '木吉他、键盘与人声即兴合唱，欢迎自带乐器或单纯来听歌放松，现场提供热可可。',
+      description: '木吉他、键盘与人声即兴合唱，上台演出需填写基础与经验问卷（无基础也可报名），当观众/凑人数免问卷直接参加。',
       category: '文艺体育',
       location: '大学生活动中心 204 排练厅',
       startTime: '2026-12-30 19:00',
@@ -163,10 +183,15 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       capacity: 40,
       bookedCount: 28,
       coverImage: '/images/club-music.jpg',
-      requiredItems: '可自备木吉他/卡洪鼓或歌词本；社团提供 4 把备用吉他、话筒及一次性纸杯',
+      requiredItems: '演出人员可自备木吉他或舞鞋；观众无需额外携带物品，现场提供热可可',
       budgetAmount: 320,
       budgetDetail: '热可可及小食补给 180 元 + 备用琴弦与电池 90 元 + 签到台物料 50 元',
       organizerName: '周明远',
+      enableRoleScreening: true,
+      screeningQuestionsJson: JSON.stringify([
+        '是否有舞蹈、声乐或器乐基础？',
+        '是否有相关舞台演出/晚会经验？',
+      ]),
       status: 'published',
     }),
     actRepo.create({
@@ -264,8 +289,43 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       status: 'confirmed',
       approvalStatus: 'approved',
       reviewerId: leader.id,
-      reviewNote: '欢迎参加开放麦，现场可借用社团备用吉他。',
-      note: '期待现场听木吉他合奏！',
+      reviewNote: '欢迎作为观众到场支持，现场提供热可可！',
+      note: '想当观众听歌放松',
+      participantRole: 'audience',
+      screeningAnswersJson: '[]',
+      recommendationLevel: 'audience',
+    }),
+    bookingRepo.create({
+      activityId: activities[0].id,
+      userId: student3.id,
+      clubId: music.id,
+      status: 'confirmed',
+      approvalStatus: 'pending',
+      reviewerId: null,
+      reviewNote: '',
+      note: '准备演唱《成都》并配合现代舞伴舞',
+      participantRole: 'performer',
+      screeningAnswersJson: JSON.stringify([
+        { question: '是否有舞蹈、声乐或器乐基础？', matched: true },
+        { question: '是否有相关舞台演出/晚会经验？', matched: true },
+      ]),
+      recommendationLevel: 'recommended',
+    }),
+    bookingRepo.create({
+      activityId: activities[0].id,
+      userId: student4.id,
+      clubId: music.id,
+      status: 'confirmed',
+      approvalStatus: 'pending',
+      reviewerId: null,
+      reviewNote: '',
+      note: '虽然没有舞台经验但想挑战上台弹唱一首',
+      participantRole: 'performer',
+      screeningAnswersJson: JSON.stringify([
+        { question: '是否有舞蹈、声乐或器乐基础？', matched: false },
+        { question: '是否有相关舞台演出/晚会经验？', matched: false },
+      ]),
+      recommendationLevel: 'not_recommended',
     }),
     bookingRepo.create({
       activityId: activities[1].id,
@@ -276,6 +336,9 @@ export async function seedDatabase(ds: DataSource): Promise<void> {
       reviewerId: null,
       reviewNote: '',
       note: '已自带装好 Ubuntu 的笔记本，想参加小车实操。',
+      participantRole: 'general',
+      screeningAnswersJson: '[]',
+      recommendationLevel: 'none',
     }),
   ]);
 

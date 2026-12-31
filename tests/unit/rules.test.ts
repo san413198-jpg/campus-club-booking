@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   calcRemainingSeats,
+  computeRecommendationLevel,
   hashPassword,
   hasDateTimeOverlap,
   hasTimeOverlap,
@@ -51,5 +52,28 @@ describe('领域纯规则单元测试', () => {
     const safe = sanitizeUser({ id: 1, name: '张三', passwordHash: 'secret' });
     expect('passwordHash' in safe).toBe(false);
     expect(safe.name).toBe('张三');
+  });
+
+  it('演出筛选自动分级：推荐参加 / 可参加 / 不建议参加 / 观众免问卷', () => {
+    expect(computeRecommendationLevel(false, 'general', [])).toBe('none');
+    expect(computeRecommendationLevel(true, 'audience', [])).toBe('audience');
+    expect(
+      computeRecommendationLevel(true, 'performer', [
+        { question: '是否有舞蹈基础？', matched: true },
+        { question: '是否有演出经验？', matched: true },
+      ]),
+    ).toBe('recommended');
+    expect(
+      computeRecommendationLevel(true, 'performer', [
+        { question: '是否有舞蹈基础？', matched: true },
+        { question: '是否有演出经验？', matched: false },
+      ]),
+    ).toBe('acceptable');
+    expect(
+      computeRecommendationLevel(true, 'performer', [
+        { question: '是否有舞蹈基础？', matched: false },
+        { question: '是否有演出经验？', matched: false },
+      ]),
+    ).toBe('not_recommended');
   });
 });
