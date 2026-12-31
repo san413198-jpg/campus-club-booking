@@ -2,6 +2,11 @@
 
 > 说明：本轮实现与验收测试同批完成并一次性跑通 `pnpm verify`。按课程诚信规范，不伪造“先红后绿”的假失败记录，未单独留存红灯快照的条目如实标注 `waived` 与原因。
 
+> **记录分段（2026-12-31 标注）**：本文件由三段组成，来源不同，请分开看，原始记录未删除、未改写。
+> - **① 12-28 原始段**：本轮实现与测试同批完成时，由 `ac-coverage` 等脚本自动写入的校验行（`who: "system"`），**非 Pi 会话执行**；当时未留红快照的条目标为 `waived` 并写明原因。
+> - **② 12-30 补证段**：在 Pi 内用变异法真跑红/绿补齐（见下方各 `重跑` 小节）。
+> - **③ 12-31 复演段**：在 Pi 内把本轮实现临时撤空后重跑红/绿（见下方各 `复演` 小节）。
+
 <!-- ev unit rules.test.ts red waived 单元测试与实现同批编写，未单独留存红快照 -->
 <!-- ev unit rules.test.ts green 2026-12-28T00:24:52Z -->
 
@@ -126,3 +131,44 @@ Tests  4 passed (4)
 ```
 <!-- ev AC-3.3 green 2026-12-30T17:32:56+08:00 -->
 <!-- ev AC-3.4 green 2026-12-30T17:32:56+08:00 -->
+
+---
+
+## 12-31 复演（Pi 内实跑）
+
+> 做法：把 `bookActivity` 临时替换成「直接抛 `AppError(500, replay_stub)`」的空壳 → 跑本轮验收测试 4 条全红 → `git checkout -- src` 还原（`git diff --stat src` 为空）→ 重跑全绿。
+> 执行位置：本机 Pi（`π - 31623`）内的 Git Bash，命令以 `!` 前缀发出。
+
+### 复演 · 红（`bookActivity` 撤空）
+
+```text
+$ date -Iseconds
+2026-12-31T08:49:32+08:00
+$ node node_modules/vitest/vitest.mjs run tests/booking.test.ts
+ ❯ tests/booking.test.ts:162:21
+    162|   expect(okCount).toBe(1);
+Test Files  1 failed (1)
+     Tests  4 failed (4)
+  Start at  08:49:33
+```
+
+<!-- ev AC-3.1 red 2026-12-31T08:49:33+08:00 -->
+<!-- ev AC-3.2 red 2026-12-31T08:49:33+08:00 -->
+<!-- ev AC-3.3 red 2026-12-31T08:49:33+08:00 -->
+<!-- ev AC-3.4 red 2026-12-31T08:49:33+08:00 -->
+
+### 复演 · 绿（还原后）
+
+```text
+$ git checkout -- src && git diff --stat src
+（空输出，src 已还原）
+$ node node_modules/vitest/vitest.mjs run tests/booking.test.ts
+Test Files  1 passed (1)
+     Tests  4 passed (4)
+  Start at  08:49:48
+```
+
+<!-- ev AC-3.1 green 2026-12-31T08:49:48+08:00 -->
+<!-- ev AC-3.2 green 2026-12-31T08:49:48+08:00 -->
+<!-- ev AC-3.3 green 2026-12-31T08:49:48+08:00 -->
+<!-- ev AC-3.4 green 2026-12-31T08:49:48+08:00 -->
