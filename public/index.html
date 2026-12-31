@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=20261231b" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -254,12 +254,13 @@
                 <span><strong>区分「上台演出」与「观众/凑人数」</strong>（演出类活动可设筛选要求，观众免问卷）</span>
               </label>
               <div id="apply-screening-fields" class="hidden" style="margin-top:10px;">
-                <label>
-                  <span>演出/表演人员筛选问卷（每行一个问题，学生选「是/否」）</span>
-                  <textarea id="apply-screening-questions" rows="3" placeholder="是否有舞蹈或声乐基础？&#10;是否有相关舞台演出经验？"></textarea>
-                </label>
+                <div class="screening-builder-head">
+                  <span>演出/表演人员筛选条目（学生将逐条打 ✓ 或 ✕）</span>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-add-screening-item">+ 添加一条要求</button>
+                </div>
+                <div id="screening-builder-list" class="screening-builder-list"></div>
                 <p class="panel-note" style="margin:6px 0 0;font-size:12px;">
-                  无基础/无经验也可报名；系统将自动在「审核学生报名」中标注：全符合 → <strong>推荐参加</strong>，部分符合 → <strong>可参加</strong>，均不符合 → <strong>不建议参加</strong>；选「当观众/凑人数」无需填问卷。
+                  无基础/无经验也可报名；系统将自动在「审核学生报名」中标注：全打 ✓ → <strong>推荐参加</strong>，部分打 ✓ → <strong>可参加</strong>，全打 ✕ → <strong>不建议参加</strong>；选「当观众/凑人数」无需填问卷。
                 </p>
               </div>
             </div>
@@ -489,6 +490,6 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/app.js?v=20261231b"></script>
 </body>
 </html>
